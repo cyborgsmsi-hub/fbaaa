@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تأثير العازل الكهربائي | مختبر الفيزياء الافتراضي</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cyber: {
+                            off: '#07090e',
+                            on: '#0f131a',
+                            panel: '#111823',
+                            border: 'rgba(0, 210, 255, 0.2)',
+                            gold: '#ffe082',
+                            orange: '#ff9f43',
+                            cyan: '#00d2ff',
+                            red: '#ef4444',
+                            blue: '#3b82f6'
+                        }
+                    },
+                    fontFamily: {
+                        ar: ['Tajawal', 'sans-serif'],
+                        en: ['Outfit', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Wire flow animation */
+        .wire-flow {
+            stroke-dasharray: 8 6;
+            animation: flowWire 1.2s linear infinite;
+        }
+        @keyframes flowWire {
+            to { stroke-dashoffset: -14; }
+        }
+
+        /* Interactive 3D logo tilt */
+        .elite-logo-container { perspective: 1000px; }
+        .elite-logo-card { transform-style: preserve-3d; }
+        .elite-logo-container:hover .elite-logo-card {
+            transform: rotateY(-18deg) rotateX(10deg) scale(1.05);
+        }
+
+        /* Battery button */
+        .btn-battery { transition: all 0.3s; }
+        .btn-battery.connected {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            box-shadow: 0 0 18px rgba(34, 197, 94, 0.5);
+        }
+        .btn-battery.disconnected {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            box-shadow: 0 0 18px rgba(239, 68, 68, 0.5);
+        }
+
+        /* HUD number transition */
+        .hud-val {
+            transition: color 0.4s;
+        }
+
+        /* Charge particle animation */
+        @keyframes chargeFloat {
+            0%   { transform: translateY(0px) scale(1); opacity: 0.9; }
+            50%  { transform: translateY(-4px) scale(1.15); opacity: 1; }
+            100% { transform: translateY(0px) scale(1); opacity: 0.9; }
+        }
+        .charge-anim {
+            animation: chargeFloat 1.4s ease-in-out infinite;
+        }
+
+        /* Dielectric slab glow when inside */
+        .slab-inside {
+            box-shadow: 0 0 22px rgba(45, 212, 191, 0.6), inset 0 0 10px rgba(45, 212, 191, 0.2);
+            border-color: rgba(45, 212, 191, 0.9) !important;
+        }
+
+        /* Slab field arrows inside */
+        .int-line {
+            stroke-dasharray: 6 4;
+            animation: flowIntLines 1.2s linear infinite;
+        }
+        @keyframes flowIntLines {
+            to { stroke-dashoffset: -10; }
+        }
+
+        /* K-bar visual */
+        .k-bar-fill {
+            transition: width 0.3s ease;
+            background: linear-gradient(90deg, #00d2ff, #06b6d4);
+        }
+
+        /* Meter needle */
+        @keyframes needlePulse {
+            0%,100% { opacity:1; } 50% { opacity: 0.6; }
+        }
+    </style>
+</head>
+<body class="bg-[#07090e] font-ar text-slate-200 min-h-screen p-4 md:p-8 flex flex-col items-center justify-start relative overflow-x-hidden">
+
+    <!-- Background Grid -->
+    <div class="absolute inset-0 bg-[linear-gradient(to_right,rgba(0,210,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,210,255,0.03)_1px,transparent_1px)] bg-[size:30px_30px] pointer-events-none"></div>
+
+    <!-- ========= HEADER ========= -->
+    <header class="w-full max-w-[950px] flex justify-between items-center mb-6 z-10">
+        <div class="elite-logo-container group select-none cursor-pointer flex items-center gap-3 bg-black/40 border border-white/5 px-4 py-2 rounded-2xl backdrop-blur-md shadow-lg" onclick="window.location.reload();">
+            <div class="relative w-8 h-8 elite-logo-card transition-all duration-500 ease-out" style="transform-style: preserve-3d;">
+                <div class="absolute inset-0 bg-cyan-500/10 rounded-xl blur-lg"></div>
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_0_6px_rgba(0,210,255,0.4)]">
+                    <polygon points="50,5 90,25 90,65 50,95 10,65 10,25" fill="none" stroke="#00d2ff" stroke-width="5" stroke-linejoin="round" />
+                    <polygon points="50,15 80,30 80,60 50,82 20,60 20,30" fill="rgba(11, 17, 28, 0.9)" stroke="#ffe082" stroke-width="3" stroke-linejoin="round" />
+                    <path d="M40,36 H60 M40,49 H55 M40,62 H60 M40,36 V62" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </div>
+            <div class="flex flex-col text-right font-bold">
+                <span class="text-sm tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-white to-cyan-400 font-extrabold uppercase" style="font-family: 'Outfit', sans-serif;">ELITE</span>
+                <span class="text-[8px] text-cyan-400/80 tracking-widest">الفريق البرمجي</span>
+            </div>
+        </div>
+        <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-slate-200 to-cyan-400">تأثير العازل الكهربائي</h1>
+        <a href="index.html" class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-300 bg-black/60 border border-white/5 hover:border-cyan-400/40 text-slate-300 hover:text-white backdrop-blur-md shadow-lg shadow-black/40" id="back-btn">
+            <i class="fa-solid fa-chevron-right text-cyan-400"></i> <span>القائمة الرئيسية</span>
+        </a>
+    </header>
+
+    <!-- ========= STEP BANNER ========= -->
+    <div class="w-full max-w-[950px] bg-gradient-to-r from-slate-900 via-cyber-panel to-slate-900 text-cyber-orange py-4 px-6 rounded-2xl mb-6 font-bold text-sm md:text-base border border-cyber-orange/20 shadow-xl text-center shadow-black/30 transition-all duration-500" id="stepBanner">
+        الخطوة 1: اضغط زر «توصيل البطارية» لشحن المتسعة، ثم اسحب العازل بين الصفيحتين ولاحظ التغيير الفوري في القراءات.
+    </div>
+
+    <!-- ========= MAIN CARD ========= -->
+    <main class="w-full max-w-[950px] bg-slate-950/80 border border-white/5 rounded-[28px] p-6 shadow-2xl backdrop-blur-md flex flex-col gap-6 relative z-10">
+
+        <!-- Tools Bar Label -->
+        <div class="text-xs font-bold text-slate-400/80 flex items-center gap-2 px-2 -mb-2">
+            <i class="fa-solid fa-screwdriver-wrench text-cyan-400"></i> أدوات التجربة التوضيحية:
+        </div>
+
+        <!-- Tools Bar -->
+        <div class="grid grid-cols-4 gap-3 bg-black/40 border border-white/5 p-4 rounded-2xl">
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shadow">🔋</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">بطارية</div>
+                <div class="text-[9px] text-slate-500 leading-tight hidden md:block">وصّلها لشحن المتسعة ثم افصلها.</div>
+            </div>
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sm font-bold text-white shadow">||</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">متسعة (C)</div>
+                <div class="text-[9px] text-slate-500 leading-tight hidden md:block">تخزّن الشحنة الكهربائية بين صفيحتيها.</div>
+            </div>
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shadow">⏱</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">فولتميتر</div>
+                <div class="text-[9px] text-slate-500 leading-tight hidden md:block">يقيس فرق الجهد عبر المتسعة.</div>
+            </div>
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shadow">🧊</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">مادة عازلة</div>
+                <div class="text-[9px] text-slate-500 leading-tight hidden md:block">اسحبها بين صفيحتي المتسعة.</div>
+            </div>
+        </div>
+
+        <!-- ========= WORKSPACE ========= -->
+        <div class="workspace-area relative w-full h-[430px] bg-gradient-to-b from-[#09101d] to-[#04060b] border border-white/5 rounded-2xl shadow-inner overflow-hidden select-none" id="workspace">
+            <!-- Grid Lines -->
+            <div class="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none"></div>
+
+            <!-- SVG Wires Layer -->
+            <svg class="absolute inset-0 w-full h-full pointer-events-none z-10" id="wiresLayer">
+                <defs>
+                    <filter id="glowWire" filterUnits="userSpaceOnUse" x="-50" y="-50" width="1100" height="600">
+                        <feGaussianBlur stdDeviation="3" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                    </filter>
+                </defs>
+                <!-- Battery to Capacitor top wire (hidden until connected) -->
+                <path id="wire-bat-top" d="M 150 200 L 150 90 L 430 90 L 430 135" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0" style="transition: opacity 0.4s;" />
+                <!-- Battery to Capacitor bottom wire (hidden until connected) -->
+                <path id="wire-bat-bottom" d="M 150 260 L 150 355 L 430 355 L 430 315" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0" style="transition: opacity 0.4s;" />
+                <!-- Voltmeter top wire -->
+                <path id="wire-vm-top" d="M 560 135 L 560 90 L 700 90 L 700 155" stroke="#475569" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" />
+                <!-- Voltmeter bottom wire -->
+                <path id="wire-vm-bottom" d="M 560 315 L 560 355 L 700 355 L 700 285" stroke="#475569" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" />
+            </svg>
+
+            <!-- ===== Battery ===== -->
+            <div class="absolute z-20" style="left: 80px; top: 180px; width: 140px; height: 80px;">
+                <svg viewBox="0 0 140 80" class="w-full h-full overflow-visible">
+                    <defs>
+                        <linearGradient id="batBody" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#1e293b" /><stop offset="30%" stop-color="#0f172a" /><stop offset="100%" stop-color="#020617" /></linearGradient>
+                        <linearGradient id="batTop" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#ef4444" /><stop offset="50%" stop-color="#b91c1c" /><stop offset="100%" stop-color="#7f1d1d" /></linearGradient>
+                        <linearGradient id="batNeg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#3b82f6" /><stop offset="50%" stop-color="#1d4ed8" /><stop offset="100%" stop-color="#1e3a8a" /></linearGradient>
+                    </defs>
+                    <rect x="10" y="10" width="120" height="70" rx="8" fill="rgba(0,0,0,0.5)" filter="blur(2px)"/>
+                    <rect x="10" y="12" width="120" height="68" rx="8" fill="url(#batBody)" stroke="#334155" stroke-width="1.5" />
+                    <path d="M 14 12 L 70 12 L 70 24 L 14 24 Z" fill="url(#batNeg)" />
+                    <path d="M 74 12 L 126 12 L 126 24 L 74 24 Z" fill="url(#batTop)" />
+                    <text x="42" y="21" fill="#bfdbfe" font-size="11" font-weight="black" text-anchor="middle">-</text>
+                    <text x="100" y="21" fill="#fecaca" font-size="11" font-weight="black" text-anchor="middle">+</text>
+                    <circle cx="70" cy="5" r="5" fill="#fbbf24" stroke="#78350f" stroke-width="1" />
+                    <circle cx="70" cy="80" r="5" fill="#fbbf24" stroke="#78350f" stroke-width="1" />
+                    <text x="70" y="45" fill="#fde047" font-size="14" font-weight="black" font-family="Outfit" text-anchor="middle" letter-spacing="2">ELITE</text>
+                    <text x="70" y="62" fill="#e2e8f0" font-size="11" font-weight="bold" font-family="Outfit" text-anchor="middle" id="bat-label">10V CELL</text>
+                </svg>
+                <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full transition-all duration-300" id="bat-indicator" style="background: #334155; box-shadow: none;"></div>
+            </div>
+
+            <!-- ===== Capacitor ===== -->
+            <div class="absolute z-20" style="left: 400px; top: 120px; width: 170px; height: 210px; direction: ltr;" id="capacitorObj">
+                <!-- Top plate -->
+                <div class="absolute top-0 left-[25px] w-[120px] h-[16px] bg-gradient-to-r from-slate-300 via-slate-400 to-slate-500 rounded-t-md shadow-lg z-20"></div>
+                <!-- Bottom plate -->
+                <div class="absolute bottom-0 left-[25px] w-[120px] h-[16px] bg-gradient-to-r from-slate-300 via-slate-400 to-slate-500 rounded-b-md shadow-lg z-20"></div>
+
+                <!-- Charges on top plate (positive) -->
+                <div class="absolute top-[18px] left-[35px] w-[100px] flex justify-around text-red-400 font-extrabold text-[17px] opacity-0 select-none pointer-events-none z-30 charge-anim" id="pos-charges">
+                    <span>+</span><span>+</span><span>+</span><span>+</span><span>+</span>
+                </div>
+                <!-- Charges on bottom plate (negative) -->
+                <div class="absolute bottom-[18px] left-[35px] w-[100px] flex justify-around text-blue-400 font-extrabold text-[17px] opacity-0 select-none pointer-events-none z-30 charge-anim" id="neg-charges">
+                    <span>-</span><span>-</span><span>-</span><span>-</span><span>-</span>
+                </div>
+
+                <!-- Dielectric drop zone highlight -->
+                <div class="absolute top-[20px] bottom-[20px] left-[30px] w-[110px] border-2 border-dashed border-transparent rounded-md transition-all duration-300 z-10" id="dielectric-zone"></div>
+
+            </div>
+
+            <!-- ===== Voltmeter ===== -->
+            <div class="absolute z-20" style="left: 648px; top: 145px; width: 110px; height: 150px;">
+                <svg viewBox="0 0 110 150" class="w-full h-full overflow-visible">
+                    <defs>
+                        <linearGradient id="vmBody" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#334155" /><stop offset="100%" stop-color="#0f172a" /></linearGradient>
+                    </defs>
+                    <rect x="5" y="10" width="100" height="130" rx="10" fill="rgba(0,0,0,0.5)" filter="blur(3px)"/>
+                    <rect x="5" y="12" width="100" height="128" rx="10" fill="url(#vmBody)" stroke="#475569" stroke-width="1.5" />
+                    <!-- Screen -->
+                    <rect x="15" y="28" width="80" height="46" rx="5" fill="#020617" stroke="#1e293b" stroke-width="1" />
+                    <text x="55" y="58" fill="#64748b" font-size="21" font-family="Outfit" font-weight="bold" text-anchor="middle" id="vm-reading">0.00</text>
+                    <text x="55" y="92" fill="#94a3b8" font-size="9" font-weight="bold" font-family="Outfit" text-anchor="middle">VOLTMETER</text>
+                    <text x="55" y="108" fill="#64748b" font-size="8" font-family="Outfit" text-anchor="middle">ΔV (Volts)</text>
+                    <!-- Terminals -->
+                    <circle cx="55" cy="8"   r="4" fill="#fca5a5" stroke="#78350f" stroke-width="1" />
+                    <circle cx="55" cy="143" r="4" fill="#93c5fd" stroke="#78350f" stroke-width="1" />
+                    <text x="30"  y="10"  fill="#fecaca" font-size="8" font-weight="black" text-anchor="middle">+</text>
+                    <text x="80"  y="146" fill="#bfdbfe" font-size="8" font-weight="black" text-anchor="middle">-</text>
+                </svg>
+            </div>
+
+            <!-- ===== Dielectric Slab (Draggable) ===== -->
+            <div class="absolute z-30 cursor-grab active:cursor-grabbing" id="dielectricSlab" style="left: 420px; top: -15px; width: 108px; height: 168px;">
+                <div class="w-full h-full rounded-lg shadow-2xl flex flex-col items-center justify-center font-bold text-teal-100 text-base border-2 border-teal-400/50 relative overflow-hidden transition-all duration-300" id="slabInner" style="background: rgba(45, 212, 191, 0.30); backdrop-filter: blur(4px);">
+                    <!-- texture pattern -->
+                    <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.15) 0px, rgba(255,255,255,0.15) 1px, transparent 1px, transparent 8px);"></div>
+
+
+
+                    <span class="z-20 text-sm">عازل</span>
+                    <span class="z-20 text-xs text-teal-300 font-en mt-1">k = <span id="slab-k-text">2.0</span></span>
+                </div>
+                <div class="absolute -top-7 left-1/2 -translate-x-1/2 text-[10px] text-teal-400 font-bold whitespace-nowrap" id="slab-hint"><i class="fa-solid fa-hand-pointer animate-bounce"></i> اسحبني!</div>
+            </div>
+
+            <!-- ===== Math HUD (bottom-left) ===== -->
+            <div id="math-hud" class="absolute bg-slate-900/90 border border-slate-700/60 p-2 rounded-lg shadow-xl backdrop-blur-md z-50 pointer-events-none transition-all duration-500 opacity-0 transform translate-y-2" style="direction: ltr; width: 172px; left: 10px; bottom: 10px;">
+                <div class="text-emerald-400 font-bold mb-1 border-b border-slate-700/60 pb-1 text-right text-[10px]" style="font-family: 'Tajawal', sans-serif;">قراءات الدائرة</div>
+                <div class="text-white font-mono space-y-1 mt-1">
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500 text-[9px]">C =</span>
+                        <span id="hud-c" class="hud-val font-bold text-green-400 text-[10px]">1.77 pF</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500 text-[9px]">ΔV =</span>
+                        <span id="hud-v" class="hud-val font-bold text-yellow-400 text-[10px]">0.00 V</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500 text-[9px]">Q =</span>
+                        <span id="hud-q" class="hud-val font-bold text-blue-400 text-[10px]">0.00 pC</span>
+                    </div>
+                    <div class="pt-1 border-t border-slate-700/40">
+                        <div class="flex justify-between text-[9px] text-slate-500 mb-0.5">
+                            <span>k فعّال</span>
+                            <span id="hud-k-val" class="text-teal-400 font-bold">1.0×</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-1 overflow-hidden">
+                            <div class="k-bar-fill h-1 rounded-full" id="k-bar" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="text-[9px] text-slate-500 text-right leading-snug" id="hud-desc" style="direction: rtl;">
+                        المتسعة غير مشحونة.
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Settings HUD (top-right) ===== -->
+            <div id="settings-hud" class="absolute bg-slate-900/92 border border-slate-700 p-3 rounded-xl shadow-2xl backdrop-blur-md z-50" style="right: 14px; top: 14px; width: 205px;">
+                <div class="text-cyan-400 font-bold mb-2 border-b border-slate-700 pb-1 text-right text-sm" style="font-family: 'Tajawal', sans-serif;">إعدادات العازل</div>
+                <div class="flex flex-col gap-2 text-right">
+                    <label class="text-[11px] text-slate-300 font-bold">ثابت العزل (k)</label>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-slate-500 font-en">1</span>
+                        <input type="range" id="k-slider" min="1" max="10" step="0.5" value="2" class="flex-grow accent-cyan-500" oninput="updateK(this.value)">
+                        <span class="text-[10px] text-slate-500 font-en">10</span>
+                    </div>
+                    <div class="text-center text-xs text-cyan-300 font-en font-bold">k = <span id="k-display">2.0</span></div>
+                    <!-- Battery toggle button inside settings -->
+                    <div class="pt-2 border-t border-slate-700/50">
+                        <button id="batBtn" class="btn-battery disconnected w-full px-3 py-2 rounded-xl text-white font-bold text-xs border border-white/10 shadow-lg flex items-center justify-center gap-2" onclick="toggleBattery()">
+                            <i class="fa-solid fa-plug"></i>
+                            <span id="batBtnText">توصيل البطارية</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Concept text overlay -->
+            <svg class="absolute top-0 left-0 w-full h-full pointer-events-none z-40" id="conceptLayer">
+                <g id="concept-text" style="opacity: 0; transition: opacity 0.5s;">
+                    <rect x="160" y="28" width="460" height="24" fill="#0f172a" rx="4" />
+                    <text x="390" y="44" fill="#22d3ee" font-size="13" font-weight="bold" font-family="Tajawal" text-anchor="middle" id="concept-label">المجال المحتث يعاكس الخارجي ➔ يقل الجهد وتزداد السعة</text>
+                </g>
+            </svg>
+        </div>
+        <!-- end workspace -->
+
+        <!-- ========= CONCLUSION PANEL ========= -->
+        <div class="bg-emerald-500/[0.04] border border-emerald-500/20 rounded-2xl p-5 shadow-lg shadow-emerald-500/5 hidden transition-all duration-500 ease-in-out" id="conclusion">
+            <div class="text-base font-bold text-emerald-400 flex items-center gap-2 mb-3"><i class="fa-solid fa-circle-check"></i> تأثير العازل الكهربائي:</div>
+            <div class="text-sm text-slate-300 leading-relaxed text-justify">
+                <strong>عند إدخال العازل والبطارية متصلة:</strong> يزداد مقدار السعة (C<sub>k</sub> = k · C)، وبما أن فرق الجهد ثابت (V = V<sub>bat</sub>)، فإن الشحنة المختزنة تزداد (Q<sub>k</sub> = k · Q).<br><br>
+                <strong>عند إدخال العازل والبطارية مفصولة:</strong> يزداد مقدار السعة (C<sub>k</sub> = k · C)، وبما أن الشحنة ثابتة لعدم وجود مسار لتفريغها (Q = ثابت)، فإن فرق الجهد بين صفيحتي المتسعة يقل (V<sub>k</sub> = V / k).
+            </div>
+        </div>
+
+        <!-- ========= RESET BUTTON ========= -->
+        <button class="py-3 px-8 mx-auto bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-extrabold rounded-full shadow-lg shadow-red-500/20 transition-all duration-300 transform active:scale-95" onclick="location.reload()">إعادة تشغيل المحاكاة 🔄</button>
+
+        <!-- ========= FOOTER ========= -->
+        <div class="text-center text-[10px] text-slate-600 border-t border-white/5 pt-4 flex items-center justify-between">
+            <span>محاكاة تفاعلية ذكية للتعليم الرقمي.</span>
+            <span>تمت البرمجة والتطوير بواسطة <span class="text-cyan-400 font-bold">فريق ELITE البرمجي © 2026</span></span>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+    <script>
+        // ====== PHYSICS CONSTANTS ======
+        const EPSILON_0 = 8.854; // pF/m
+        const V_BAT = 10.0;
+        const d_m = 5.0;   // mm gap
+        const A_mm2 = 100; // plate area mm²
+        const C_air = (EPSILON_0 * A_mm2) / (d_m * 100); // ~1.77 pF
+
+        // ====== STATE ======
+        let batteryConnected = false;
+        let trappedCharge = 0;   // pC – locked when battery disconnected
+        let slabK = 2.0;
+        let hasBeenCharged = false;
+        let currentOverlap = 0;  // 0..1 continuous overlap fraction
+
+        // Effective k blends between 1.0 and slabK based on overlap
+        function effectiveK() {
+            return 1.0 + (slabK - 1.0) * currentOverlap;
+        }
+
+        // ====== DOM ======
+        const slab      = document.getElementById('dielectricSlab');
+        const slabInner = document.getElementById('slabInner');
+        const dielZone  = document.getElementById('dielectric-zone');
+
+        // ====== ENTRANCE ANIMATION ======
+        window.addEventListener('DOMContentLoaded', () => {
+            const tl = gsap.timeline({ defaults: { ease: "power2.out", duration: 0.8 } });
+            tl.from("header",  { y: -30, opacity: 0, duration: 1 });
+            tl.from("#stepBanner", { scale: 0.95, opacity: 0 }, "-=0.6");
+            tl.from("main",    { y: 20,  opacity: 0 }, "-=0.6");
+        });
+
+        // ====== BATTERY TOGGLE ======
+        function toggleBattery() {
+            batteryConnected = !batteryConnected;
+            const btn      = document.getElementById('batBtn');
+            const btnText  = document.getElementById('batBtnText');
+            const indicator = document.getElementById('bat-indicator');
+
+            if (batteryConnected) {
+                btn.classList.replace('disconnected', 'connected');
+                btnText.textContent = 'فصل البطارية';
+                indicator.style.background  = '#22c55e';
+                indicator.style.boxShadow   = '0 0 10px #22c55e';
+                hasBeenCharged = true;
+                animateWire('wire-bat-top',    true);
+                animateWire('wire-bat-bottom', true);
+            } else {
+                btn.classList.replace('connected', 'disconnected');
+                btnText.textContent = 'توصيل البطارية';
+                indicator.style.background  = '#ef4444';
+                indicator.style.boxShadow   = '0 0 10px #ef4444';
+                // Trap current charge so Q stays constant
+                const k = effectiveK();
+                const C = C_air * k;
+                trappedCharge = C * V_BAT;   // Q when disconnected
+                animateWire('wire-bat-top',    false);
+                animateWire('wire-bat-bottom', false);
+            }
+            updatePhysics();
+            updateBanner();
+        }
+
+        function animateWire(id, active) {
+            const el = document.getElementById(id);
+            if (active) {
+                el.classList.add('wire-flow');
+                el.setAttribute('opacity', '1');
+                el.setAttribute('filter', 'url(#glowWire)');
+            } else {
+                el.classList.remove('wire-flow');
+                el.setAttribute('opacity', '0');
+                el.removeAttribute('filter');
+            }
+        }
+
+        // ====== PHYSICS UPDATE ======
+        function updatePhysics() {
+            const k = effectiveK();
+            const C = C_air * k;
+            let V = 0, Q = 0;
+
+            if (batteryConnected) {
+                V = V_BAT;
+                Q = C * V;
+                trappedCharge = Q;            // keep synced while connected
+            } else if (hasBeenCharged && trappedCharge > 0) {
+                Q = trappedCharge;
+                V = Q / C;
+            }
+
+            // ----- Charge visibility (opacity scales with Q) -----
+            const chargeOp = Math.min(1, Q / 20);
+            gsap.to('#neg-charges', { opacity: Q > 0 ? chargeOp : 0, duration: 0.4 });
+            gsap.to('#pos-charges', { opacity: Q > 0 ? chargeOp : 0, duration: 0.4 });
+
+            // ----- Voltmeter -----
+            const vmReading = document.getElementById('vm-reading');
+            vmReading.textContent = V.toFixed(2);
+            vmReading.setAttribute('fill', V > 0 ? '#2ecc71' : '#64748b');
+            const vmColor = V > 0 ? '#22c55e' : '#475569';
+            document.getElementById('wire-vm-top').setAttribute('stroke', vmColor);
+            document.getElementById('wire-vm-bottom').setAttribute('stroke', vmColor);
+
+            // ----- HUD -----
+            const hud = document.getElementById('math-hud');
+            if (hasBeenCharged) {
+                hud.style.opacity = '1';
+                hud.style.transform = 'translateY(0)';
+            }
+            document.getElementById('hud-c').innerText = C.toFixed(2) + " pF";
+            document.getElementById('hud-v').innerText = V.toFixed(2) + " V";
+            document.getElementById('hud-q').innerText = Q.toFixed(2) + " pC";
+
+            // k bar (overlap-weighted effective k)
+            const kBarPct = ((k - 1) / (slabK - 1 || 1)) * currentOverlap * 100;
+            document.getElementById('k-bar').style.width = Math.min(100, kBarPct * (slabK - 1) / (slabK - 1 || 1)) + '%';
+            // Simpler: just show overlap %
+            document.getElementById('k-bar').style.width = (currentOverlap * 100).toFixed(1) + '%';
+            document.getElementById('hud-k-val').innerText = k.toFixed(2) + '×';
+
+            // ----- Description -----
+            const desc = document.getElementById('hud-desc');
+            if (Q <= 0) {
+                desc.innerText = "المتسعة غير مشحونة.";
+            } else if (batteryConnected) {
+                let txt = `البطارية متصلة: فرق الجهد ثابت (V = ${V_BAT}V).`;
+                if (currentOverlap > 0.05) txt += ` السعة ازدادت بمقدار k_eff = ${k.toFixed(2)} → شحنة أكبر.`;
+                desc.innerText = txt;
+            } else {
+                let txt = `البطارية مفصولة: الشحنة ثابتة (Q = ${Q.toFixed(1)} pC).`;
+                if (currentOverlap > 0.05) txt += ` السعة ازدادت → جهد أقل (V = ${V.toFixed(2)} V).`;
+                desc.innerText = txt;
+            }
+        }
+
+        // ====== DRAG ======
+        let isDragging = false, dragStartX, dragStartY, slabStartLeft, slabStartTop;
+
+        slab.addEventListener('mousedown', startDrag);
+        slab.addEventListener('touchstart', startDrag, { passive: false });
+
+        function startDrag(e) {
+            isDragging = true;
+            const pt = e.touches ? e.touches[0] : e;
+            dragStartX   = pt.clientX;
+            dragStartY   = pt.clientY;
+            slabStartLeft = parseFloat(slab.style.left);
+            slabStartTop  = parseFloat(slab.style.top);
+            slab.style.cursor = 'grabbing';
+        }
+
+        window.addEventListener('mousemove', doDrag);
+        window.addEventListener('touchmove', doDrag, { passive: false });
+
+        function doDrag(e) {
+            if (!isDragging) return;
+            e.preventDefault();
+            const pt = e.touches ? e.touches[0] : e;
+            let newLeft = slabStartLeft + (pt.clientX - dragStartX);
+            let newTop  = slabStartTop  + (pt.clientY - dragStartY);
+            newLeft = Math.max(-10, Math.min(newLeft, 820));
+            newTop  = Math.max(-30, Math.min(newTop,  360));
+            slab.style.left = newLeft + 'px';
+            slab.style.top  = newTop  + 'px';
+        }
+
+        window.addEventListener('mouseup',   endDrag);
+        window.addEventListener('touchend',  endDrag);
+
+        function endDrag() {
+            if (!isDragging) return;
+            isDragging = false;
+            slab.style.cursor = 'grab';
+        }
+
+        // ====== CONTINUOUS OVERLAP LOOP ======
+        // Capacitor bounding box in workspace coords
+        const CAP = { left: 400, right: 570, top: 120, bottom: 330 };
+        const SLAB_W = 108, SLAB_H = 168;
+
+        function renderLoop() {
+            const sLeft = parseFloat(slab.style.left);
+            const sTop  = parseFloat(slab.style.top);
+            const sRight  = sLeft + SLAB_W;
+            const sBottom = sTop  + SLAB_H;
+
+            const xOv = Math.max(0, Math.min(CAP.right, sRight)  - Math.max(CAP.left, sLeft));
+            const yOv = Math.max(0, Math.min(CAP.bottom, sBottom) - Math.max(CAP.top,  sTop));
+            const rawOverlap = (xOv * yOv) / (SLAB_W * SLAB_H);
+
+            const prevOverlap = currentOverlap;
+            // Smooth the overlap value for nicer feel
+            currentOverlap += (rawOverlap - currentOverlap) * 0.12;
+            if (currentOverlap < 0.002) currentOverlap = 0;
+
+            // Always update physics if overlap is changing
+            if (Math.abs(currentOverlap - prevOverlap) > 0.001) {
+                updatePhysics();
+                if (currentOverlap > 0.1 && !document.getElementById('stepBanner').dataset.overlapShown) {
+                    updateBanner();
+                }
+            }
+
+            // ---- Slab visual glow ----
+            if (currentOverlap > 0.15) {
+                slabInner.classList.add('slab-inside');
+                document.getElementById('slab-hint').style.opacity = '0';
+            } else {
+                slabInner.classList.remove('slab-inside');
+                document.getElementById('slab-hint').style.opacity = currentOverlap < 0.05 ? '1' : '0';
+            }
+
+            // ---- Drop zone highlight ----
+            if (currentOverlap > 0.05 && currentOverlap < 0.5) {
+                dielZone.style.borderColor = 'rgba(45, 212, 191, 0.8)';
+                dielZone.style.background  = 'rgba(45, 212, 191, 0.12)';
+                dielZone.style.boxShadow   = 'inset 0 0 12px rgba(45, 212, 191, 0.4)';
+            } else if (currentOverlap >= 0.5) {
+                dielZone.style.borderColor = 'rgba(45, 212, 191, 0.4)';
+                dielZone.style.background  = 'rgba(45, 212, 191, 0.06)';
+                dielZone.style.boxShadow   = 'none';
+            } else {
+                dielZone.style.borderColor = 'transparent';
+                dielZone.style.background  = 'transparent';
+                dielZone.style.boxShadow   = 'none';
+            }
+
+            // ---- Concept text ----
+            const conceptText = document.getElementById('concept-text');
+            conceptText.style.opacity = currentOverlap > 0.2 && hasBeenCharged ? '1' : '0';
+            if (currentOverlap > 0.2 && hasBeenCharged) {
+                document.getElementById('concept-label').textContent = batteryConnected
+                    ? 'البطارية متصلة: V ثابت ← السعة والشحنة تزدادان بزيادة k'
+                    : 'البطارية مفصولة: Q ثابتة ← السعة تزداد والجهد يقل بزيادة k';
+            }
+
+            // ---- Conclusion reveal ----
+            if (currentOverlap > 0.85 && hasBeenCharged) {
+                document.getElementById('conclusion').classList.remove('hidden');
+            }
+
+            // ---- Banner update when first entering ----
+            if (currentOverlap > 0.1 && hasBeenCharged) {
+                updateBanner();
+            }
+
+            requestAnimationFrame(renderLoop);
+        }
+        renderLoop();
+
+        // ====== K SLIDER ======
+        function updateK(val) {
+            slabK = parseFloat(val);
+            document.getElementById('slab-k-text').innerText = slabK.toFixed(1);
+            document.getElementById('k-display').innerText   = slabK.toFixed(1);
+            updatePhysics();
+        }
+
+        // ====== BANNER ======
+        function updateBanner() {
+            const banner = document.getElementById('stepBanner');
+            if (!hasBeenCharged) {
+                banner.innerText = 'الخطوة 1: اضغط «توصيل البطارية» لشحن المتسعة.';
+                banner.style.color = '#ff9f43';
+            } else if (batteryConnected && currentOverlap < 0.1) {
+                banner.innerText = 'الخطوة 2: المتسعة مشحونة! اسحب العازل بين الصفيحتين لمشاهدة زيادة السعة والشحنة، أو افصل البطارية أولاً لتثبيت الشحنة.';
+                banner.style.color = '#2ecc71';
+            } else if (batteryConnected && currentOverlap >= 0.1) {
+                banner.innerText = `العازل داخل المتسعة (${(currentOverlap*100).toFixed(0)}٪) والبطارية متصلة ← فرق الجهد ثابت، السعة والشحنة ازدادت!`;
+                banner.style.color = '#00d2ff';
+            } else if (!batteryConnected && currentOverlap < 0.1) {
+                banner.innerText = 'الخطوة 3: البطارية مفصولة والشحنة ثابتة. اسحب العازل بين الصفيحتين ولاحظ انخفاض فرق الجهد!';
+                banner.style.color = '#facc15';
+            } else if (!batteryConnected && currentOverlap >= 0.1) {
+                banner.innerText = `العازل داخل المتسعة (${(currentOverlap*100).toFixed(0)}٪) والبطارية مفصولة ← الشحنة ثابتة، السعة ازدادت وفرق الجهد انخفض!`;
+                banner.style.color = '#00d2ff';
+            }
+        }
+
+        // ====== INIT ======
+        updatePhysics();
+
+        // Hide header if inside iframe
+        if (window.self !== window.top) {
+            const header = document.querySelector('header');
+            if (header) header.style.display = 'none';
+            document.body.classList.add('pt-28');
+        }
+    </script>
+</body>
+</html>

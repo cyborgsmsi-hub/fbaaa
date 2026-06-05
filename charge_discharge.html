@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مختبر الفيزياء الافتراضي المنهجي | شحن وتفريغ المتسعة</title>
+    <!-- Google Fonts: Tajawal for Arabic, Outfit for English -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- GSAP for Smooth Animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/Draggable.min.js"></script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cyber: {
+                            off: '#07090e',
+                            on: '#0f131a',
+                            panel: '#111823',
+                            border: 'rgba(0, 210, 255, 0.2)',
+                            gold: '#ffe082',
+                            orange: '#ff9f43',
+                            cyan: '#00d2ff',
+                            green: '#2ecc71',
+                            red: '#ef4444',
+                            blue: '#3b82f6'
+                        }
+                    },
+                    fontFamily: {
+                        ar: ['Tajawal', 'sans-serif'],
+                        en: ['Outfit', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']]
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+    <style>
+        :root {
+            --bg-color: #080c14;
+            --panel-bg: #111823;
+            --accent-blue: #3b82f6;
+            --accent-orange: #ff9f43;
+            --text-color: #e2e8f0;
+            --success-green: #2ecc71;
+            --neon-red: #ef4444;
+            --neon-yellow: #facc15;
+        }
+
+        /* 2D Grid Workspace & Component Layout Styles */
+        .workspace-area {
+            width: 900px;
+            height: 600px;
+            background: radial-gradient(circle at center, #111e32 0%, #05080f 100%);
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid rgba(0, 210, 255, 0.15);
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.85);
+        }
+
+        .component {
+            position: absolute;
+            z-index: 10;
+            user-select: none;
+            cursor: grab;
+        }
+        .component:active {
+            cursor: grabbing;
+        }
+        .drop-zone {
+            position: absolute;
+            border: 2px dashed transparent;
+            border-radius: 8px;
+            background: transparent;
+            z-index: 1;
+            transition: all 0.3s;
+        }
+        .drop-zone.highlight {
+            border-color: rgba(0, 210, 255, 0.8);
+            background: rgba(0, 210, 255, 0.15);
+            box-shadow: 0 0 15px rgba(0, 210, 255, 0.5);
+            animation: pulse-drop 1.5s infinite;
+        }
+        @keyframes pulse-drop {
+            0% { box-shadow: 0 0 5px rgba(0, 210, 255, 0.3); border-color: rgba(0, 210, 255, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(0, 210, 255, 0.9); border-color: rgba(0, 210, 255, 1); }
+            100% { box-shadow: 0 0 5px rgba(0, 210, 255, 0.3); border-color: rgba(0, 210, 255, 0.5); }
+        }
+        .drop-zone.active {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .shelf-area {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 150px;
+            background: rgba(255, 255, 255, 0.02);
+            border-top: 1px dashed rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 10px;
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 1.2rem;
+            font-weight: bold;
+            pointer-events: none;
+        }
+
+        /* SVG wires styles */
+        svg.wires-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .wire-charge, .wire-discharge {
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .wire-charge.active, .wire-discharge.active {
+            opacity: 1;
+        }
+        
+
+        /* === LAYOUT EDITOR STYLES === */
+        #workspace.edit-mode {
+            outline: 2px dashed rgba(255, 159, 67, 0.6);
+            outline-offset: -2px;
+        }
+        #workspace.edit-mode .drop-zone {
+            display: none !important;
+        }
+        #workspace.edit-mode .shelf-area {
+            display: none !important;
+        }
+        .wire-handle {
+            cursor: move;
+            fill: #ff9f43;
+            stroke: #fff;
+            stroke-width: 1.5;
+            r: 7;
+            filter: drop-shadow(0 0 6px #ff9f43);
+            transition: r 0.15s, fill 0.15s;
+            display: none;
+            pointer-events: all;
+        }
+        .wire-handle:hover, .wire-handle.dragging {
+            r: 10;
+            fill: #fff;
+        }
+        #workspace.edit-mode .wire-handle {
+            display: block;
+        }
+        #editLayoutBtn {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 999;
+            background: linear-gradient(135deg, #ff9f43, #e67e22);
+            color: #fff;
+            font-weight: 800;
+            font-family: 'Tajawal', sans-serif;
+            font-size: 1rem;
+            border: none;
+            border-radius: 50px;
+            padding: 14px 32px;
+            cursor: pointer;
+            box-shadow: 0 8px 30px rgba(255,159,67,0.45);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+        }
+        #editLayoutBtn:hover {
+            transform: translateX(-50%) translateY(-3px);
+            box-shadow: 0 14px 40px rgba(255,159,67,0.6);
+        }
+        #editLayoutBtn.active-edit {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            box-shadow: 0 8px 30px rgba(46,204,113,0.5);
+        }
+        #editLayoutBtn.active-edit:hover {
+            box-shadow: 0 14px 40px rgba(46,204,113,0.7);
+        }
+        #editHintBanner {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            background: rgba(255, 159, 67, 0.15);
+            border-bottom: 2px solid rgba(255,159,67,0.5);
+            color: #ff9f43;
+            font-family: 'Tajawal', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-align: center;
+            padding: 10px;
+            z-index: 998;
+            display: none;
+            backdrop-filter: blur(6px);
+        }
+        #editHintBanner.visible { display: block; }
+
+        /* Pulse ring on wire-handles for discoverability */
+        @keyframes handlePulse {
+            0%   { stroke-opacity: 1; r: 7; }
+            70%  { stroke-opacity: 0; r: 14; }
+            100% { stroke-opacity: 0; r: 14; }
+        }
+        .wire-handle-pulse {
+            fill: none;
+            stroke: #ff9f43;
+            stroke-width: 1;
+            animation: handlePulse 1.5s ease-out infinite;
+            display: none;
+            pointer-events: none;
+        }
+        #workspace.edit-mode .wire-handle-pulse {
+            display: block;
+        }
+        
+        .terminal-node {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: rgba(0, 210, 255, 0.4);
+            border: 2px solid #00d2ff;
+            transform: translate(-50%, -50%);
+            cursor: crosshair;
+            z-index: 20;
+            display: none;
+            transition: transform 0.2s, background 0.2s;
+        }
+        #workspace .component.placed .terminal-node {
+            display: block;
+        }
+        .terminal-node:hover, .terminal-node.hovered {
+            background: rgba(0, 210, 255, 1);
+            transform: translate(-50%, -50%) scale(1.3);
+            box-shadow: 0 0 10px #00d2ff;
+        }
+        .terminal-node.connected {
+            background: #2ecc71;
+            border-color: #fff;
+            box-shadow: 0 0 8px #2ecc71;
+            cursor: default;
+        }
+        .user-wire {
+            transition: filter 0.3s, stroke 0.3s;
+        }
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 5px #facc15, inset 0 0 5px #facc15; background: rgba(250, 204, 21, 0.4); border-color: #facc15; transform: translate(-50%, -50%) scale(1.2); }
+            50% { box-shadow: 0 0 20px #facc15, inset 0 0 10px #facc15; background: rgba(250, 204, 21, 0.8); border-color: #fff; transform: translate(-50%, -50%) scale(1.5); }
+            100% { box-shadow: 0 0 5px #facc15, inset 0 0 5px #facc15; background: rgba(250, 204, 21, 0.4); border-color: #facc15; transform: translate(-50%, -50%) scale(1.2); }
+        }
+        .terminal-node.target-glow {
+            animation: pulseGlow 1.2s infinite;
+            z-index: 30;
+        }
+
+    </style>
+</head>
+<body class="bg-[#07090e] font-ar text-slate-200 min-h-screen p-4 md:p-8 flex flex-col items-center justify-start relative overflow-x-hidden">
+
+
+
+    <!-- Background Grid -->
+    <div class="absolute inset-0 bg-[linear-gradient(to_right,rgba(0,210,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,210,255,0.03)_1px,transparent_1px)] bg-[size:30px_30px] pointer-events-none"></div>
+
+    <!-- Header HUD -->
+    <header class="w-full max-w-[950px] flex justify-between items-center mb-6 z-10">
+        <!-- Interactive ELITE logo -->
+        <div class="elite-logo-container group select-none cursor-pointer flex items-center gap-3 bg-black/40 border border-white/5 px-4 py-2 rounded-2xl backdrop-blur-md shadow-lg" onclick="window.location.reload();">
+            <div class="relative w-8 h-8 elite-logo-card transition-all duration-500 ease-out" style="transform-style: preserve-3d;">
+                <div class="absolute inset-0 bg-cyan-500/10 rounded-xl blur-lg"></div>
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_0_6px_rgba(0,210,255,0.4)]">
+                    <polygon points="50,5 90,25 90,65 50,95 10,65 10,25" fill="none" stroke="#00d2ff" stroke-width="5" stroke-linejoin="round" />
+                    <polygon points="50,15 80,30 80,60 50,82 20,60 20,30" fill="rgba(11, 17, 28, 0.9)" stroke="#ffe082" stroke-width="3" stroke-linejoin="round" />
+                    <path d="M40,36 H60 M40,49 H55 M40,62 H60 M40,36 V62" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </div>
+            <div class="flex flex-col text-right font-bold">
+                <span class="text-sm tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-white to-cyan-400 font-extrabold uppercase" style="font-family: 'Outfit', sans-serif;">ELITE</span>
+                <span class="text-[8px] text-cyan-400/80 tracking-widest">الفريق البرمجي</span>
+            </div>
+        </div>
+
+        <!-- Title -->
+        <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-slate-200 to-cyan-400">مختبر الفيزياء الافتراضي: شحن وتفريغ المتسعة</h1>
+
+        <!-- Back to Menu Button -->
+        <a href="index.html" class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-300 bg-black/60 border border-white/5 hover:border-cyan-400/40 text-slate-300 hover:text-white backdrop-blur-md shadow-lg shadow-black/40" id="back-btn">
+            <i class="fa-solid fa-chevron-right text-cyan-400"></i> <span>القائمة الرئيسية</span>
+        </a>
+    </header>
+
+    <!-- Step Banner HUD -->
+    <div class="w-full max-w-[950px] bg-gradient-to-r from-slate-900 via-cyber-panel to-slate-900 text-cyber-orange py-4 px-6 rounded-2xl mb-6 font-bold text-sm md:text-base border border-cyber-orange/20 shadow-xl text-center shadow-black/30 transition-all duration-500 ease-in-out" id="stepBanner">
+        الخطوة 1: قم بسحب القطع السبعة من صندوق العناصر بالأسفل ووضعها في أماكنها المحددة (المناطق المضيئة) لتجميع الدائرة.
+    </div>
+
+    <!-- Main Laboratory Workspace Wrapper -->
+    <main class="w-full max-w-[950px] bg-slate-950/80 border border-white/5 rounded-[28px] p-6 shadow-2xl backdrop-blur-md flex flex-col gap-6 relative z-10">
+        <!-- Tools Bar Title -->
+        <div class="text-xs font-bold text-slate-400/80 flex items-center gap-2 px-2 -mb-2">
+            <i class="fa-solid fa-screwdriver-wrench text-cyan-400"></i> أدوات التجربة التفاعلية:
+        </div>
+
+        <!-- Interactive Tools Top Bar -->
+        <div class="grid grid-cols-7 gap-3 bg-black/40 border border-white/5 p-4 rounded-2xl">
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shadow">🔋</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">بطارية</div>
+            </div>
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shadow">📟</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">كلفانومتر (G)</div>
+            </div>
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sm font-bold text-white shadow">||</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">متسعة (C)</div>
+            </div>
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shadow">🔌</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">مفتاح (K)</div>
+            </div>
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shadow">💡</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">مصباحان (L1,L2)</div>
+            </div>
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shadow">〰️</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">مقاومة (R)</div>
+            </div>
+            <div class="flex flex-col items-center text-center gap-2 p-2 rounded-xl border border-white/5 bg-white/[0.01]">
+                <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shadow">⚡</div>
+                <div class="text-[10px] md:text-xs font-bold text-slate-200">أسلاك توصيل</div>
+            </div>
+        </div>
+
+        <!-- 2D Interactive Lab Desk (Precision layout mapping coordinates) -->
+        <div class="w-full overflow-x-auto rounded-2xl">
+            <div class="workspace-area relative mx-auto" id="workspace">
+                  <!-- Toolbox UI -->
+                  <div class="absolute bottom-0 left-0 w-full h-[160px] border-t-2 border-dashed border-cyan-500/40 bg-slate-900/60 backdrop-blur-md rounded-b-[20px] pointer-events-none z-0">
+                      <div class="absolute bottom-4 right-4 text-cyan-400 font-bold text-sm tracking-widest"><i class="fa-solid fa-toolbox"></i> صندوق الأدوات (Toolbox) - اسحب القطع للأعلى لبدء تجربتك</div>
+                  </div>
+                <!-- Grid Lines back-layer -->
+                <div class="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none"></div>
+
+                <!-- Global definitions for shared SVG styling -->
+                <svg style="position: absolute; width: 0; height: 0;">
+                  <defs>
+                    <!-- Gold/Brass Terminal Gradient -->
+                    <linearGradient id="brass" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#ffe082" />
+                      <stop offset="40%" stop-color="#d97706" />
+                      <stop offset="100%" stop-color="#78350f" />
+                    </linearGradient>
+                    <!-- Brass base gradient for bulb -->
+                    <linearGradient id="brassBaseGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#854d0e" />
+                      <stop offset="40%" stop-color="#eab308" />
+                      <stop offset="70%" stop-color="#ca8a04" />
+                      <stop offset="100%" stop-color="#713f12" />
+                    </linearGradient>
+                    <!-- Glass globe unlit gradient -->
+                    <radialGradient id="glassGrad" cx="50%" cy="40%" r="50%" fx="30%" fy="30%">
+                      <stop offset="0%" stop-color="rgba(255, 255, 255, 0.2)" />
+                      <stop offset="80%" stop-color="rgba(100, 116, 139, 0.25)" />
+                      <stop offset="100%" stop-color="rgba(71, 85, 105, 0.5)" />
+                    </radialGradient>
+                    <!-- Glass globe lit gradient (Yellow for L1) -->
+                    <radialGradient id="glassLitYellow" cx="50%" cy="40%" r="50%" fx="40%" fy="40%">
+                      <stop offset="0%" stop-color="#ffffff" />
+                      <stop offset="25%" stop-color="#fef08a" />
+                      <stop offset="70%" stop-color="#eab308" />
+                      <stop offset="100%" stop-color="#854d0e" />
+                    </radialGradient>
+                    <!-- Glass globe lit gradient (Blue for L2) -->
+                    <radialGradient id="glassLitBlue" cx="50%" cy="40%" r="50%" fx="40%" fy="40%">
+                      <stop offset="0%" stop-color="#ffffff" />
+                      <stop offset="25%" stop-color="#93c5fd" />
+                      <stop offset="70%" stop-color="#2563eb" />
+                      <stop offset="100%" stop-color="#1e3a8a" />
+                    </radialGradient>
+                  </defs>
+                </svg>
+
+                <!-- Wire Paths SVG Layer -->
+                <svg class="wires-layer" id="wiresLayer">
+                    <defs>
+                        <filter id="glowRed" x="-20%" y="-20%" width="140%" height="140%">
+                          <feGaussianBlur stdDeviation="3" result="blur" />
+                          <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                          </feMerge>
+                        </filter>
+                        <filter id="glowBlue" x="-20%" y="-20%" width="140%" height="140%">
+                          <feGaussianBlur stdDeviation="3" result="blur" />
+                          <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                          </feMerge>
+                        </filter>
+                    </defs>
+                </svg>
+
+                <!-- Drop Zones -->
+                <div class="drop-zone" id="zone-switchK" style="left: 150px; top: 200px; width: 80px; height: 100px;"></div>
+                <div class="drop-zone" id="zone-galvanometer" style="left: 300px; top: 205px; width: 110px; height: 90px;"></div>
+                <div class="drop-zone" id="zone-capacitor" style="left: 550px; top: 170px; width: 120px; height: 160px;"></div>
+                <div class="drop-zone" id="zone-l1" style="left: 300px; top: 52px; width: 50px; height: 75px;"></div>
+                <div class="drop-zone" id="zone-resistor" style="left: 450px; top: 75px; width: 80px; height: 30px;"></div>
+                <div class="drop-zone" id="zone-battery" style="left: 600px; top: 60px; width: 70px; height: 60px;"></div>
+                <div class="drop-zone" id="zone-l2" style="left: 300px; top: 372px; width: 50px; height: 75px;"></div>
+
+                <!-- <div class="shelf-area">صندوق العناصر (اسحب القطع لتركيب الدائرة في الأماكن المضيئة)</div> -->
+                
+<!-- Battery Component (Realistic 12V Cell) -->
+                <div class="component battery overflow-visible" id="comp-battery" data-target="zone-battery" style="left: 600px; top: 60px; width: 70px; height: 60px;">
+                  
+                  <svg viewBox="0 0 70 60" class="w-full h-full overflow-visible">
+                    <defs>
+                      <linearGradient id="batBody" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#1e293b" />
+                        <stop offset="30%" stop-color="#0f172a" />
+                        <stop offset="100%" stop-color="#020617" />
+                      </linearGradient>
+                      <linearGradient id="batTop" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#ef4444" />
+                        <stop offset="50%" stop-color="#b91c1c" />
+                        <stop offset="100%" stop-color="#7f1d1d" />
+                      </linearGradient>
+                      <linearGradient id="batNeg" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#3b82f6" />
+                        <stop offset="50%" stop-color="#1d4ed8" />
+                        <stop offset="100%" stop-color="#1e3a8a" />
+                      </linearGradient>
+                    </defs>
+                    <!-- Shadow -->
+                    <rect x="0" y="5" width="70" height="55" rx="6" fill="rgba(0,0,0,0.5)" filter="blur(2px)"/>
+                    <!-- Main Body -->
+                    <rect x="0" y="8" width="70" height="52" rx="6" fill="url(#batBody)" stroke="#334155" stroke-width="1.5" />
+                    
+                    <!-- Colored Top Caps -->
+                    <path d="M 2 8 L 33 8 L 33 16 L 2 16 Z" fill="url(#batNeg)" />
+                    <path d="M 37 8 L 68 8 L 68 16 L 37 16 Z" fill="url(#batTop)" />
+                    
+                    <!-- Terminal texts -->
+                    <text x="17" y="15" fill="#bfdbfe" font-size="10" font-weight="black" text-anchor="middle">-</text>
+                    <text x="53" y="15" fill="#fecaca" font-size="10" font-weight="black" text-anchor="middle">+</text>
+
+                    <!-- Terminals -->
+                    <ellipse cx="15" cy="8" rx="6" ry="3.5" fill="url(#brass)" stroke="#451a03" stroke-width="0.75" />
+                    <rect x="12" y="1" width="6" height="7" fill="url(#brass)" stroke="#451a03" stroke-width="0.5" />
+                    <circle cx="15" cy="1" r="3.2" fill="#fbbf24" />
+                    
+                    <ellipse cx="55" cy="8" rx="6" ry="3.5" fill="url(#brass)" stroke="#451a03" stroke-width="0.75" />
+                    <rect x="52" y="1" width="6" height="7" fill="url(#brass)" stroke="#451a03" stroke-width="0.5" />
+                    <circle cx="55" cy="1" r="3.2" fill="#fbbf24" />
+
+                    <!-- Label -->
+                    <text x="35" y="32" fill="#fde047" font-size="9" font-weight="black" font-family="Outfit" text-anchor="middle" letter-spacing="1">ELITE</text>
+                    <text x="35" y="44" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="Outfit" text-anchor="middle">12V CELL</text>
+                  </svg>
+                  <div class="terminal-node" id="bat-neg" style="left: 15px; top: 8px;"></div>
+                  <div class="terminal-node" id="bat-pos" style="left: 55px; top: 8px;"></div>
+                </div>
+
+                <!-- Resistor Component (Tan axial resistor body with color bands) -->
+                <div class="component resistor overflow-visible flex items-center justify-center" id="comp-resistor" data-target="zone-resistor" style="left: 450px; top: 75px; width: 80px; height: 40px;">
+                  
+                  <svg viewBox="0 0 80 40" class="w-full h-full overflow-visible">
+                    <defs>
+                      <linearGradient id="resBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#ebdcb9" />
+                        <stop offset="40%" stop-color="#dfd0a9" />
+                        <stop offset="70%" stop-color="#cfbf97" />
+                        <stop offset="100%" stop-color="#a09270" />
+                      </linearGradient>
+                      <linearGradient id="metalLead" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#e2e8f0" />
+                        <stop offset="50%" stop-color="#94a3b8" />
+                        <stop offset="100%" stop-color="#475569" />
+                      </linearGradient>
+                    </defs>
+                    <!-- Axial Lead Wires -->
+                    <rect x="-10" y="13.5" width="100" height="3" fill="url(#metalLead)" rx="1.5" />
+                    
+                    <!-- Resistor Body -->
+                    <rect x="12" y="6" width="56" height="18" rx="4" fill="url(#resBodyGrad)" stroke="#b5a67f" stroke-width="0.75" />
+                    <path d="M 12 6 C 17 6, 17 24, 12 24 Z" fill="url(#resBodyGrad)" stroke="#b5a67f" stroke-width="0.5" />
+                    <path d="M 68 6 C 63 6, 63 24, 68 24 Z" fill="url(#resBodyGrad)" stroke="#b5a67f" stroke-width="0.5" />
+                    
+                    <!-- Color bands -->
+                    <rect x="22" y="6" width="3.5" height="18" fill="#5c4033" />
+                    <rect x="30" y="6" width="3.5" height="18" fill="#000000" />
+                    <rect x="38" y="6" width="3.5" height="18" fill="#dc2626" />
+                    <rect x="54" y="6" width="3.5" height="18" fill="#d97706" />
+                    
+                    <text x="40" y="36" fill="#e2e8f0" font-size="8" font-weight="bold" font-family="Outfit" text-anchor="middle" style="text-shadow: 0 1px 2px rgba(0,0,0,0.8);">R = 1 kΩ</text>
+                  </svg>
+                  <div class="terminal-node" id="res-left" style="left: 0px; top: 15px;"></div>
+                  <div class="terminal-node" id="res-right" style="left: 80px; top: 15px;"></div>
+                </div>
+                
+                <!-- Lamp 1 (Realistic Light Bulb) -->
+                <div class="component lamp-container l1" id="comp-l1" data-target="zone-l1" style="left: 300px; top: 52px; width: 50px; height: 75px;">
+                  
+                  <div class="relative w-[50px] h-[75px] flex flex-col items-center">
+                    <!-- Glow element behind the bulb -->
+                    <div class="absolute top-0 w-12 h-12 rounded-full bg-yellow-500/0 blur-xl transition-all duration-300 z-0" id="lamp1-glow"></div>
+                    <svg viewBox="0 0 50 75" class="w-full h-full z-10 overflow-visible">
+                      <!-- Socket Base -->
+                      <rect x="13" y="55" width="24" height="15" rx="3" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" />
+                      <rect x="15" y="58" width="20" height="4" fill="#334155" />
+                      
+                      <!-- Brass Screw Base -->
+                      <path d="M 16 38 H 34 V 55 H 16 Z" fill="url(#brassBaseGrad)" stroke="#5f4b1a" stroke-width="0.5" />
+                      <path d="M 16 43 C 20 45, 30 45, 34 43" stroke="#4a370e" stroke-width="1.5" fill="none" />
+                      <path d="M 16 49 C 20 51, 30 51, 34 49" stroke="#4a370e" stroke-width="1.5" fill="none" />
+                      
+                      <!-- Glass Globe -->
+                      <path d="M 16 38 C 8 32, 6 22, 10 14 C 14 6, 36 6, 40 14 C 44 22, 42 32, 34 38 Z" fill="url(#glassGrad)" stroke="#64748b" stroke-width="1.25" id="lamp1-glass" />
+                      <path d="M 14 15 A 12 12 0 0 1 28 8" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" stroke-linecap="round" />
+                      
+                      <!-- Support Wires -->
+                      <line x1="21" y1="38" x2="22" y2="24" stroke="#94a3b8" stroke-width="1" />
+                      <line x1="29" y1="38" x2="28" y2="24" stroke="#94a3b8" stroke-width="1" />
+                      
+                      <!-- Filament -->
+                      <path d="M 22 24 Q 25 18 28 24" fill="none" stroke="#94a3b8" stroke-width="1.25" id="lamp1-filament" />
+                    </svg>
+                    <span class="text-[9px] font-black text-slate-400 mt-1">مصباح L1</span>
+                    <div class="terminal-node" id="l1-left" style="left: 0px; top: 48px;"></div>
+                    <div class="terminal-node" id="l1-right" style="left: 50px; top: 48px;"></div>
+                  </div>
+                </div>
+                
+                <!-- Lamp 2 (Realistic Light Bulb) -->
+                <div class="component lamp-container l2" id="comp-l2" data-target="zone-l2" style="left: 300px; top: 372px; width: 50px; height: 75px;">
+                  
+                  <div class="relative w-[50px] h-[75px] flex flex-col items-center">
+                    <!-- Glow element behind the bulb -->
+                    <div class="absolute top-0 w-12 h-12 rounded-full bg-blue-500/0 blur-xl transition-all duration-300 z-0" id="lamp2-glow"></div>
+                    <svg viewBox="0 0 50 75" class="w-full h-full z-10 overflow-visible">
+                      <!-- Socket Base -->
+                      <rect x="13" y="55" width="24" height="15" rx="3" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" />
+                      <rect x="15" y="58" width="20" height="4" fill="#334155" />
+                      
+                      <!-- Brass Screw Base -->
+                      <path d="M 16 38 H 34 V 55 H 16 Z" fill="url(#brassBaseGrad)" stroke="#5f4b1a" stroke-width="0.5" />
+                      <path d="M 16 43 C 20 45, 30 45, 34 43" stroke="#4a370e" stroke-width="1.5" fill="none" />
+                      <path d="M 16 49 C 20 51, 30 51, 34 49" stroke="#4a370e" stroke-width="1.5" fill="none" />
+                      
+                      <!-- Glass Globe -->
+                      <path d="M 16 38 C 8 32, 6 22, 10 14 C 14 6, 36 6, 40 14 C 44 22, 42 32, 34 38 Z" fill="url(#glassGrad)" stroke="#64748b" stroke-width="1.25" id="lamp2-glass" />
+                      <path d="M 14 15 A 12 12 0 0 1 28 8" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" stroke-linecap="round" />
+                      
+                      <!-- Support Wires -->
+                      <line x1="21" y1="38" x2="22" y2="24" stroke="#94a3b8" stroke-width="1" />
+                      <line x1="29" y1="38" x2="28" y2="24" stroke="#94a3b8" stroke-width="1" />
+                      
+                      <!-- Filament -->
+                      <path d="M 22 24 Q 25 18 28 24" fill="none" stroke="#94a3b8" stroke-width="1.25" id="lamp2-filament" />
+                    </svg>
+                    <span class="text-[9px] font-black text-slate-400 mt-1">مصباح L2</span>
+                    <div class="terminal-node" id="l2-left" style="left: 0px; top: 48px;"></div>
+                    <div class="terminal-node" id="l2-right" style="left: 50px; top: 48px;"></div>
+                  </div>
+                </div>
+
+                <!-- Galvanometer G (Curved dial meter) -->
+                <div class="component galvanometer overflow-visible" id="comp-galvanometer" data-target="zone-galvanometer" style="left: 300px; top: 205px; width: 110px; height: 90px;">
+                  
+                  <svg viewBox="0 0 110 90" class="w-full h-full overflow-visible">
+                    <defs>
+                      <linearGradient id="galvCase" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#334155" />
+                        <stop offset="100%" stop-color="#0f172a" />
+                      </linearGradient>
+                      <radialGradient id="galvFace" cx="50%" cy="100%" r="100%">
+                        <stop offset="0%" stop-color="#f8fafc" />
+                        <stop offset="85%" stop-color="#f1f5f9" />
+                        <stop offset="100%" stop-color="#cbd5e1" />
+                      </radialGradient>
+                      <linearGradient id="glassShine" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="rgba(255,255,255,0.22)" />
+                        <stop offset="35%" stop-color="rgba(255,255,255,0.05)" />
+                        <stop offset="40%" stop-color="rgba(255,255,255,0)" />
+                        <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+                      </linearGradient>
+                    </defs>
+                    <!-- Casing Shadow -->
+                    <rect x="2" y="2" width="106" height="86" rx="10" fill="rgba(0,0,0,0.5)" filter="blur(2px)" />
+                    <!-- Casing Body -->
+                    <rect x="2" y="2" width="106" height="86" rx="10" fill="url(#galvCase)" stroke="#475569" stroke-width="1.5" />
+                    
+                    <!-- Dial Face -->
+                    <path d="M 10 52 C 10 25, 100 25, 100 52 Z" fill="url(#galvFace)" stroke="#94a3b8" stroke-width="0.75" />
+                    <rect x="10" y="52" width="90" height="15" fill="url(#galvFace)" />
+                    <path d="M 10 67 L 100 67" stroke="#cbd5e1" stroke-width="1" />
+                    
+                    <!-- Dial Markings -->
+                    <line x1="55" y1="30" x2="55" y2="35" stroke="#ef4444" stroke-width="1.5" />
+                    <text x="55" y="28" fill="#dc2626" font-size="8" font-weight="black" text-anchor="middle">0</text>
+                    
+                    <line x1="37" y1="34" x2="39" y2="38.5" stroke="#334155" stroke-width="1" />
+                    <line x1="22" y1="44" x2="25.5" y2="47.5" stroke="#334155" stroke-width="1" />
+                    <text x="24" y="42" fill="#0f172a" font-size="9" font-weight="black" text-anchor="middle">-</text>
+                    
+                    <line x1="73" y1="34" x2="71" y2="38.5" stroke="#334155" stroke-width="1" />
+                    <line x1="88" y1="44" x2="84.5" y2="47.5" stroke="#334155" stroke-width="1" />
+                    <text x="86" y="42" fill="#0f172a" font-size="9" font-weight="black" text-anchor="middle">+</text>
+                    
+                    <!-- Label -->
+                    <text x="55" y="64" fill="#0f172a" font-size="12" font-weight="black" font-family="Outfit" text-anchor="middle">G</text>
+                    
+                    <!-- Pivot Knob -->
+                    <circle cx="55" cy="74" r="7" fill="#1e293b" stroke="#475569" stroke-width="1" />
+                    <circle cx="55" cy="74" r="3" fill="#ef4444" />
+                    
+                    <!-- Glass Shine -->
+                    <path d="M 10 52 C 10 25, 100 25, 100 52 Z" fill="url(#glassShine)" pointer-events="none" />
+                    
+                    <!-- Bottom connection terminals -->
+                    <rect x="25" y="86" width="10" height="5" rx="1" fill="url(#brass)" stroke="#475569" stroke-width="0.5" />
+                    <rect x="75" y="86" width="10" height="5" rx="1" fill="url(#brass)" stroke="#475569" stroke-width="0.5" />
+                  </svg>
+                  
+                  <!-- Needle pointer -->
+                  <div class="absolute" id="needle" style="left: 54px; top: 36px; width: 2px; height: 38px; background: #ef4444; transform-origin: bottom center; transform: rotate(0deg); box-shadow: 0 0 5px rgba(239,68,68,0.8); z-index: 15; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);"></div>
+                  <div class="terminal-node" id="galv-left" style="left: 30px; top: 89px;"></div>
+                  <div class="terminal-node" id="galv-right" style="left: 80px; top: 89px;"></div>
+                </div>
+
+                <!-- Double Knife Switch K -->
+                <div class="component switch-container" id="comp-switchK" data-target="zone-switchK" onclick="handleSwitchClick()" style="left: 150px; top: 200px; width: 80px; height: 100px;">
+                  
+                  <svg viewBox="0 0 80 100" class="w-full h-full overflow-visible">
+                    <defs>
+                      <linearGradient id="woodGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#5c4033" />
+                        <stop offset="50%" stop-color="#3d2b1f" />
+                        <stop offset="100%" stop-color="#261c13" />
+                      </linearGradient>
+                      <linearGradient id="copper" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#ea580c" />
+                        <stop offset="50%" stop-color="#f97316" />
+                        <stop offset="100%" stop-color="#c2410c" />
+                      </linearGradient>
+                      <linearGradient id="steel" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#94a3b8" />
+                        <stop offset="50%" stop-color="#475569" />
+                        <stop offset="100%" stop-color="#1e293b" />
+                      </linearGradient>
+                    </defs>
+                    
+                    <!-- Wooden Board base -->
+                    <rect x="0" y="0" width="80" height="100" rx="6" fill="url(#woodGrad)" stroke="#1a110b" stroke-width="1.5" />
+                    <rect x="3" y="3" width="74" height="94" rx="3" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1" />
+                    
+                    <!-- Contacts nodes -->
+                    <rect x="6" y="6" width="12" height="12" fill="url(#copper)" stroke="#9a3412" stroke-width="0.5" />
+                    <circle cx="12" cy="12" r="2.5" fill="#fca5a5" />
+                    
+                    <rect x="6" y="76" width="12" height="12" fill="url(#copper)" stroke="#9a3412" stroke-width="0.5" />
+                    <circle cx="12" cy="82" r="2.5" fill="#93c5fd" />
+                    
+                    <rect x="62" y="41" width="12" height="12" fill="url(#copper)" stroke="#9a3412" stroke-width="0.5" />
+                    <circle cx="68" cy="47" r="3" fill="url(#steel)" stroke="#000" stroke-width="0.5" />
+                    
+                    <text x="22" y="16" fill="#f87171" font-size="7" font-weight="black" font-family="Outfit">1</text>
+                    <text x="22" y="86" fill="#60a5fa" font-size="7" font-weight="black" font-family="Outfit">2</text>
+                    <text x="56" y="50" fill="#fbbf24" font-size="8.5" font-weight="black" font-family="Outfit">K</text>
+                  </svg>
+                  
+                  <!-- Switch arm -->
+                  <div class="switch-arm absolute" id="switchArm" style="left: 12px; top: 44px; width: 56px; height: 6px; transform-origin: 56px 3px; transform: rotate(-15deg); background: linear-gradient(180deg, #ea580c, #c2410c); border: 0.5px solid #7c2d12; border-radius: 1px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); z-index: 10; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.1);">
+                    <!-- Handle black grip -->
+                    <div class="absolute" style="left: -12px; top: -4px; width: 12px; height: 14px; background: linear-gradient(180deg, #1e293b, #0f172a); border: 1.5px solid #020617; border-radius: 3px; box-shadow: 1px 1px 4px rgba(0,0,0,0.655);"></div>
+                  </div>
+                  <div class="terminal-node" id="sw-1" style="left: 12px; top: 12px;"></div>
+                  <div class="terminal-node" id="sw-k" style="left: 68px; top: 47px;"></div>
+                  <div class="terminal-node" id="sw-2" style="left: 12px; top: 82px;"></div>
+                </div>
+
+                <!-- Capacitor Component -->
+                <div class="component capacitor" id="comp-capacitor" data-target="zone-capacitor" style="left: 550px; top: 170px; width: 120px; height: 160px; position: absolute;">
+                  
+                  <svg viewBox="0 0 120 160" class="w-full h-full overflow-visible">
+                    <defs>
+                      <linearGradient id="plateLeftGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#cbd5e1" />
+                        <stop offset="40%" stop-color="#94a3b8" />
+                        <stop offset="100%" stop-color="#475569" />
+                      </linearGradient>
+                      <linearGradient id="plateRightGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#94a3b8" />
+                        <stop offset="60%" stop-color="#64748b" />
+                        <stop offset="100%" stop-color="#334155" />
+                      </linearGradient>
+                      <linearGradient id="plate3D" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#475569" />
+                        <stop offset="100%" stop-color="#1e293b" />
+                      </linearGradient>
+                    </defs>
+                    <!-- LEFT PLATE ASSEMBLY -->
+                    <rect x="5" y="33" width="30" height="4" fill="url(#plateLeftGrad)" />
+                    <rect x="0" y="31" width="11" height="8" fill="url(#brass)" stroke="#451a03" stroke-width="0.5" />
+                    <circle cx="5" cy="35" r="2" fill="#f59e0b" />
+                    
+                    <path d="M 29 10 L 35 10 L 35 150 L 29 150 Z" fill="url(#plate3D)" />
+                    <rect x="35" y="10" width="8" height="140" rx="1.5" fill="url(#plateLeftGrad)" stroke="#475569" stroke-width="0.5" />
+                    
+                    <!-- RIGHT PLATE ASSEMBLY -->
+                    <rect x="85" y="113" width="30" height="4" fill="url(#plateRightGrad)" />
+                    <rect x="109" y="111" width="11" height="8" fill="url(#brass)" stroke="#451a03" stroke-width="0.5" />
+                    <circle cx="115" cy="115" r="2" fill="#f59e0b" />
+                    
+                    <path d="M 77 10 L 83 10 L 83 150 L 77 150 Z" fill="url(#plate3D)" />
+                    <rect x="83" y="10" width="8" height="140" rx="1.5" fill="url(#plateRightGrad)" stroke="#475569" stroke-width="0.5" />
+                    
+                    <!-- Air Gap Text -->
+                    <text x="60" y="75" fill="#94a3b8" font-size="9" font-weight="black" font-family="Outfit" text-anchor="middle" letter-spacing="1.5" opacity="0.8">AIR GAP</text>
+                    <text x="60" y="89" fill="#94a3b8" font-size="10" font-weight="bold" font-family="Tajawal" text-anchor="middle" opacity="0.8">عازل هواء</text>
+                    
+                    <!-- Capacitor C label -->
+                    <text x="60" y="145" fill="#e2e8f0" font-size="12" font-weight="black" font-family="Outfit" text-anchor="middle" opacity="0.9">C</text>
+                  </svg>
+                  
+                  <!-- Glowing charge carrier dots -->
+                  <div class="absolute inset-y-0 left-[45px] w-5 flex flex-col justify-around py-6 text-cyber-blue text-lg font-bold select-none pointer-events-none opacity-0 transition-opacity duration-700 text-center" id="negCharges" style="text-shadow: 0 0 8px #3b82f6; line-height: 1;">
+                    <span>-</span><span>-</span><span>-</span><span>-</span><span>-</span><span>-</span>
+                  </div>
+                  <div class="absolute inset-y-0 right-[45px] w-5 flex flex-col justify-around py-6 text-cyber-red text-base font-bold select-none pointer-events-none opacity-0 transition-opacity duration-700 text-center" id="posCharges" style="text-shadow: 0 0 8px #ef4444;">
+                    <span>+</span><span>+</span><span>+</span><span>+</span><span>+</span><span>+</span>
+                  </div>
+                  <div class="terminal-node" id="cap-left" style="left: 5px; top: 35px;"></div>
+                  <div class="terminal-node" id="cap-right" style="left: 115px; top: 115px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Methodological Conclusion Panel -->
+        <div class="conclusion-panel bg-emerald-500/[0.04] border border-emerald-500/20 rounded-2xl p-5 shadow-lg shadow-emerald-500/5 hidden transition-all duration-500 ease-in-out" id="conclusion">
+            <div class="conclusion-title text-base font-bold text-emerald-400 flex items-center gap-2 mb-3">
+                <i class="fa-solid fa-circle-check"></i> استنتاج النشاط المنهجي الرسمي:
+            </div>
+            <div class="conclusion-text text-sm text-slate-300 leading-relaxed text-justify">
+                <strong class="text-cyber-red">أولاً (عملية الشحن):</strong> عند غلق الدائرة في الموقع (1)، ينساب تيار الشحن بمقدار كبير لحظياً فيتوهج المصباح $L_1$ وينحرف مؤشر الكلفانومتر، ثم يتناقص للصفر بسرعة وينطفئ المصباح. السبب: عند اكتمال شحن المتسعة يتساوى جهد صفيحتيها مع جهد القطب المربوط بهما للبطارية $(\Delta V_C = \Delta V_{bat})$، فينعدم فرق الجهد على طرفي المقاومة ويصبح تيار الدائرة صفراً.<br><br>
+                <strong class="text-cyber-blue">ثانياً (عملية التفريغ):</strong> عند ربط الصفيحتين معاً بالوضع (2)، ينساب تيار تفريغ لحظي بالاتجاه المعاكس لتيار الشحن فيتوهج المصباح $L_2$ وينحرف مؤشر الكلفانومتر للجانب الآخر. ثم يتلاشى تيار التفريغ للصفر بسرعة لانعدام فرق الجهد بين صفيحتي المتسعة $(\Delta V_C = 0)$، وتتعادل شحنتيهما بشكل كامل.
+            </div>
+        </div>
+
+        <!-- Reset Button -->
+        <button class="btn-reset py-3 px-8 mx-auto bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-extrabold rounded-full shadow-lg shadow-red-500/20 transition-all duration-300 transform active:scale-95" id="resetBtn" onclick="resetLab()">إعادة تشغيل التجربة 🔄</button>
+
+        <!-- Footer -->
+        <div class="footer text-center text-[10px] text-slate-600 border-t border-white/5 pt-4 flex items-center justify-between">
+            <span>محاكاة تفاعلية ذكية للتعليم الرقمي.</span>
+            <span>تمت البرمجة والتطوير بواسطة <span class="text-cyan-400 font-bold">فريق ELITE البرمجي © 2026</span></span>
+        </div>
+    </main>
+
+    <script>
+        // Page entrance animations
+        window.addEventListener('DOMContentLoaded', () => {
+            const tl = gsap.timeline({ defaults: { ease: "power2.out", duration: 0.8 } });
+            tl.from("header", { y: -30, opacity: 0, duration: 1 });
+            tl.from("#stepBanner", { scale: 0.95, opacity: 0 }, "-=0.6");
+            tl.from("main", { y: 20, opacity: 0 }, "-=0.6");
+            tl.from(".grid > div", { scale: 0.85, opacity: 0, stagger: 0.08 }, "-=0.4");
+
+            // --- Drag and Drop Logic ---
+            const initialScatters = [
+                { id: 'comp-switchK', shelfLeft: 40, shelfTop: 450 },
+                { id: 'comp-galvanometer', shelfLeft: 160, shelfTop: 450 },
+                { id: 'comp-capacitor', shelfLeft: 300, shelfTop: 430 },
+                { id: 'comp-l1', shelfLeft: 460, shelfTop: 450 },
+                { id: 'comp-resistor', shelfLeft: 560, shelfTop: 470 },
+                { id: 'comp-battery', shelfLeft: 680, shelfTop: 450 },
+                { id: 'comp-l2', shelfLeft: 780, shelfTop: 450 }
+            ];
+
+            initialScatters.forEach(item => {
+                const comp = document.getElementById(item.id);
+                if(comp) {
+                    const origLeft = parseFloat(comp.style.left);
+                    const origTop = parseFloat(comp.style.top);
+                    const dx = item.shelfLeft - origLeft;
+                    const dy = item.shelfTop - origTop;
+                    gsap.set(comp, { x: dx, y: dy });
+                }
+            });
+
+            window.placedCount = 0;
+            window.totalComponents = 7;
+            window.isCircuitComplete = false;
+
+            // Interactive Wiring Logic
+            const REQUIRED_CONNECTIONS = [
+                ['bat-pos', 'cap-right'],
+                ['bat-neg', 'res-right'],
+                ['res-left', 'l1-right'],
+                ['l1-left', 'sw-1'],
+                ['sw-k', 'galv-left'],
+                ['galv-right', 'cap-left'],
+                ['sw-2', 'l2-left'],
+                ['l2-right', 'cap-right']
+            ];
+
+            window.userConnections = new Set();
+            window.drawnWires = [];
+            let activeWire = null;
+            let startTerminal = null;
+            let currentValidTargets = [];
+
+            const FIXED_PATHS = {
+                'bat-pos-cap-right': 'M 655 68 L 750 68 L 750 285 L 665 285',
+                'bat-neg-res-right': 'M 615 68 L 615 90 L 530 90',
+                'l1-right-res-left': 'M 350 100 L 400 100 L 400 90 L 450 90',
+                'l1-left-sw-1': 'M 300 100 L 162 100 L 162 212',
+                'galv-left-sw-k': 'M 330 294 L 270 294 L 270 247 L 218 247',
+                'cap-left-galv-right': 'M 555 205 L 460 205 L 460 294 L 380 294',
+                'l2-left-sw-2': 'M 300 420 L 162 420 L 162 282',
+                'cap-right-l2-right': 'M 665 285 L 750 285 L 750 420 L 350 420'
+            };
+
+            function updateTerminalStatus(id) {
+                const reqs = REQUIRED_CONNECTIONS.filter(req => req[0] === id || req[1] === id);
+                if (reqs.length === 0) return;
+                const isSatisfied = reqs.every(req => {
+                    const pair1 = req[0] + '-' + req[1];
+                    const pair2 = req[1] + '-' + req[0];
+                    return window.userConnections.has(pair1) || window.userConnections.has(pair2);
+                });
+                const el = document.getElementById(id);
+                if (el) {
+                    if (isSatisfied) el.classList.add('connected');
+                    else el.classList.remove('connected');
+                }
+            }
+
+            function areWiresConnected() {
+                if (window.userConnections.size !== REQUIRED_CONNECTIONS.length) return false;
+                for (const req of REQUIRED_CONNECTIONS) {
+                    const pair1 = req[0] + '-' + req[1];
+                    const pair2 = req[1] + '-' + req[0];
+                    if (!window.userConnections.has(pair1) && !window.userConnections.has(pair2)) return false;
+                }
+                return true;
+            }
+
+            function getBezierPath(x1, y1, x2, y2) {
+                const controlOffset = 40;
+                return `M ${x1} ${y1} C ${x1} ${y1 + controlOffset}, ${x2} ${y2 + controlOffset}, ${x2} ${y2}`;
+            }
+
+            document.addEventListener('mousedown', (e) => {
+                if (e.target.classList.contains('terminal-node')) {
+                    e.preventDefault();
+                    if (activeWire) { activeWire.remove(); activeWire = null; }
+                    const terminal = e.target;
+                    const comp = terminal.closest('.component');
+                    if (!comp || !comp.classList.contains('placed')) return;
+
+                    startTerminal = terminal;
+                    currentValidTargets = REQUIRED_CONNECTIONS
+                        .filter(req => req[0] === startTerminal.id || req[1] === startTerminal.id)
+                        .map(req => req[0] === startTerminal.id ? req[1] : req[0])
+                        .filter(targetId => {
+                            const pair1 = startTerminal.id + '-' + targetId;
+                            const pair2 = targetId + '-' + startTerminal.id;
+                            return !window.userConnections.has(pair1) && !window.userConnections.has(pair2);
+                        });
+                    
+                    currentValidTargets.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el && !el.classList.contains('connected')) el.classList.add('target-glow');
+                    });
+                    
+                    activeWire = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    activeWire.setAttribute("stroke", "#94a3b8"); activeWire.setAttribute("stroke-width", "4"); activeWire.setAttribute("fill", "none"); activeWire.setAttribute("stroke-linecap", "round"); activeWire.style.pointerEvents = "none";
+                    document.getElementById('wiresLayer').appendChild(activeWire);
+                }
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (activeWire && startTerminal) {
+                    const rect = startTerminal.getBoundingClientRect();
+                    const wsRect = document.getElementById('workspace').getBoundingClientRect();
+                    const x1 = rect.left + rect.width/2 - wsRect.left; const y1 = rect.top + rect.height/2 - wsRect.top;
+                    const x2 = e.clientX - wsRect.left; const y2 = e.clientY - wsRect.top;
+                    activeWire.setAttribute("d", getBezierPath(x1, y1, x2, y2));
+                    
+                    document.querySelectorAll('.terminal-node').forEach(t => t.classList.remove('hovered'));
+                    let closest = null; let minDist = 40;
+                    document.querySelectorAll('.terminal-node').forEach(t => {
+                        const r = t.getBoundingClientRect(); const cx = r.left + r.width/2; const cy = r.top + r.height/2;
+                        const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+                        if(dist < minDist) { minDist = dist; closest = t; }
+                    });
+                    if (closest && closest !== startTerminal) closest.classList.add('hovered');
+                }
+            });
+
+            document.addEventListener('mouseup', (e) => {
+                if (activeWire) {
+                    document.querySelectorAll('.terminal-node').forEach(t => { t.classList.remove('hovered'); t.classList.remove('target-glow'); });
+                    
+                    let el = null; let minDist = 40;
+                    document.querySelectorAll('.terminal-node').forEach(t => {
+                        const r = t.getBoundingClientRect(); const cx = r.left + r.width/2; const cy = r.top + r.height/2;
+                        const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+                        if(dist < minDist) { minDist = dist; el = t; }
+                    });
+
+                    if (el && el !== startTerminal && currentValidTargets.includes(el.id)) {
+                        const pair = [startTerminal.id, el.id].sort().join('-');
+                        if (!Array.from(window.userConnections).includes(pair)) {
+                            window.userConnections.add(pair);
+                            updateTerminalStatus(startTerminal.id);
+                            updateTerminalStatus(el.id);
+                            
+                            const pathStr = (typeof FIXED_PATHS !== 'undefined' && FIXED_PATHS[pair]) 
+                                ? FIXED_PATHS[pair] 
+                                : getBezierPath(parseFloat(activeWire.getAttribute("d").split(' ')[1]), parseFloat(activeWire.getAttribute("d").split(' ')[2]), parseFloat(activeWire.getAttribute("d").split(' ')[6]), parseFloat(activeWire.getAttribute("d").split(' ')[7]));
+                            
+                            activeWire.setAttribute("d", pathStr);
+                            activeWire.classList.add("user-wire");
+                            window.drawnWires.push({from: startTerminal.id, to: el.id, path: activeWire});
+                            
+                            if (areWiresConnected()) {
+                                window.isCircuitComplete = true;
+                                const stepBanner = document.getElementById('stepBanner');
+                                if (stepBanner) {
+                                    stepBanner.innerText = 'اكتمل الربط! انقر على المفتاح لغلق الدائرة.';
+                                    stepBanner.style.color = 'var(--success-green)';
+                                }
+                            }
+                        } else {
+                            activeWire.remove();
+                        }
+                    } else {
+                        activeWire.remove();
+                    }
+                    activeWire = null;
+                    startTerminal = null;
+                }
+            });
+
+            Draggable.create(".component", {
+                type: "x,y",
+                bounds: "#workspace",
+                edgeResistance: 0.65,
+                onPress: function() {
+                    this.startX = this.x;
+                    this.startY = this.y;
+                    gsap.set(this.target, { zIndex: 100 });
+                    
+                    const targetId = this.target.getAttribute("data-target");
+                    const dropZone = document.getElementById(targetId);
+                    if (dropZone && !dropZone.classList.contains("active")) {
+                        dropZone.classList.add("highlight");
+                    }
+                },
+                onRelease: function() {
+                    const targetId = this.target.getAttribute("data-target");
+                    const dropZone = document.getElementById(targetId);
+                    
+                    if (dropZone) {
+                        dropZone.classList.remove("highlight");
+                    }
+                    
+                    if (this.hitTest(dropZone, "50%")) {
+                        gsap.to(this.target, { x: 0, y: 0, duration: 0.3, ease: "back.out(1.5)" });
+                        dropZone.classList.add("active");
+                        this.disable(); // stop dragging
+                        gsap.set(this.target, { zIndex: 10 });
+                        
+                        gsap.fromTo(dropZone, { scale: 1.1 }, { scale: 1, duration: 0.3 });
+                        
+                        this.target.classList.add("placed");
+                        
+                        window.placedCount++;
+                        if (window.placedCount === window.totalComponents) {
+                            const banner = document.getElementById('stepBanner');
+                            banner.innerText = 'الخطوة 2: تم وضع القطع. الآن قم برسم الأسلاك بين النقاط (الدوائر المضيئة) لإكمال الدائرة.';
+                            banner.style.color = 'var(--cyber-orange)';
+                        }
+                    } else {
+                        gsap.to(this.target, { x: this.startX, y: this.startY, duration: 0.4, ease: "power2.out" });
+                        gsap.set(this.target, { zIndex: 10 });
+                    }
+                }
+            });
+            
+        });
+
+        let currentStep = 0; // 0: Open, 1: Charging, 2: Discharging
+
+        let isAnimating = false;
+
+        const switchObj = document.getElementById('comp-switchK');
+        const needle = document.getElementById('needle');
+        const lamp1Glass = document.getElementById('lamp1-glass');
+        const lamp2Glass = document.getElementById('lamp2-glass');
+        const lamp1Filament = document.getElementById('lamp1-filament');
+        const lamp2Filament = document.getElementById('lamp2-filament');
+        const lamp1Glow = document.getElementById('lamp1-glow');
+        const lamp2Glow = document.getElementById('lamp2-glow');
+        
+        const posCharges = document.getElementById('posCharges');
+        const negCharges = document.getElementById('negCharges');
+        const banner = document.getElementById('stepBanner');
+        const conclusion = document.getElementById('conclusion');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        function handleSwitchClick() {
+            if (!window.isCircuitComplete) {
+                const banner = document.getElementById('stepBanner');
+                banner.innerText = "يرجى تجميع جميع الأجزاء وتوصيل الأسلاك أولاً لتكتمل الدائرة!";
+                banner.style.color = "var(--neon-red)";
+                return;
+            }
+            if (isAnimating) return;
+
+            if (currentStep === 0) {
+                startCharging();
+            } else if (currentStep === 1) {
+                startDischarging();
+            }
+        }
+
+        function startCharging() {
+            isAnimating = true;
+            currentStep = 1;
+            
+            // Switch orientation arm angle
+            const switchArm = document.getElementById('switchArm');
+            gsap.to(switchArm, { rotation: 37, duration: 0.3, ease: "power1.inOut" });
+            
+            // Spark effect at contact 1
+            createSpark(162, 212);
+
+            // Active wires opacity & dynamic flow animation using GSAP
+            const chargePairs = [
+                'bat-pos-cap-right', 'bat-neg-res-right', 'res-left-l1-right', 
+                'l1-left-sw-1', 'sw-k-galv-left', 'galv-right-cap-left'
+            ].map(p => p.split('-').sort().join('-'));
+
+            const chargeWiresPaths = window.drawnWires.filter(w => {
+                const pair = [w.from, w.to].sort().join('-');
+                return chargePairs.includes(pair);
+            }).map(w => w.path);
+
+            gsap.set(chargeWiresPaths, { 
+                stroke: "#ef4444", strokeWidth: 3, opacity: 1, 
+                filter: "url(#glowRed)", strokeDasharray: "6, 12", strokeDashoffset: 0 
+            });
+            
+            // Wires flow (moving electrons) starts fast, decays slow
+            gsap.to(chargeWiresPaths, {
+                strokeDashoffset: -120,
+                duration: 2.5,
+                ease: "power2.out"
+            });
+
+            // Lamp L1 glowing & filament heating up
+            gsap.to(lamp1Glass, { fill: "url(#glassLitYellow)", duration: 0.2 });
+            gsap.to(lamp1Filament, { stroke: "#ffffff", duration: 0.2 });
+            gsap.to(lamp1Glow, { opacity: 1, scale: 1.5, duration: 0.2, className: "absolute top-0 w-12 h-12 rounded-full bg-yellow-400/80 blur-xl z-0 shadow-[0_0_35px_#facc15]" });
+            
+            // Lamp L1 decay (dimming out over time as current declines)
+            gsap.to(lamp1Glass, { fill: "url(#glassGrad)", duration: 2.3, delay: 0.2, ease: "power2.out" });
+            gsap.to(lamp1Filament, { stroke: "#94a3b8", duration: 2.3, delay: 0.2, ease: "power2.out" });
+            gsap.to(lamp1Glow, { opacity: 0, scale: 1.0, duration: 2.3, delay: 0.2, ease: "power2.out" });
+
+            // Move galvanometer needle to the right (+G) instantly, then slowly return to 0 (decay)
+            gsap.killTweensOf(needle);
+            gsap.set(needle, { rotation: 0 });
+            gsap.to(needle, { rotation: 40, duration: 0.25, ease: "power1.out" });
+            gsap.to(needle, { rotation: 0, duration: 2.25, delay: 0.25, ease: "power2.out" });
+            
+            // Charge accumulation on plates
+            gsap.to([posCharges, negCharges], { opacity: 1, duration: 2.2, ease: "power1.in" });
+            
+            banner.innerText = "جاري الشحن... ينساب تيار شحن كبير لحظياً (توهج مصباح L1 وانحراف مؤشر الكلفانومتر).";
+            banner.style.color = "var(--neon-red)";
+
+            // Complete Charging after 2.5s
+            setTimeout(() => {
+                gsap.set(chargeWiresPaths, { 
+                    stroke: "#94a3b8", strokeWidth: 4, filter: "none", strokeDasharray: "none", opacity: 1 
+                });
+                banner.innerText = "الخطوة 2: اكتمل الشحن! التيار أصبح صفراً لتساوي فرق جهد المتسعة مع البطارية. الآن انقر على المفتاح لجعله في الموقع (2) للتفريغ.";
+                banner.style.color = "var(--success-green)";
+                isAnimating = false;
+            }, 2500);
+        }
+
+        function startDischarging() {
+            isAnimating = true;
+            currentStep = 2;
+            
+            // Switch orientation arm angle
+            const switchArm = document.getElementById('switchArm');
+            gsap.to(switchArm, { rotation: -40, duration: 0.3, ease: "power1.inOut" });
+
+            // Spark effect at contact 2
+            createSpark(162, 282);
+
+            // Active wires opacity & flow
+            const dischargePairs = [
+                'sw-2-l2-left', 'l2-right-cap-right', 'sw-k-galv-left', 'galv-right-cap-left'
+            ].map(p => p.split('-').sort().join('-'));
+
+            const dischargeWiresPaths = window.drawnWires.filter(w => {
+                const pair = [w.from, w.to].sort().join('-');
+                return dischargePairs.includes(pair);
+            }).map(w => w.path);
+
+            // Revert all drawn wires to normal first
+            gsap.set(window.drawnWires.map(w=>w.path), { 
+                stroke: "#94a3b8", strokeWidth: 4, filter: "none", strokeDasharray: "none"
+            });
+
+            gsap.set(dischargeWiresPaths, { 
+                stroke: "#3b82f6", strokeWidth: 3, opacity: 1, 
+                filter: "url(#glowBlue)", strokeDasharray: "6, 12", strokeDashoffset: 0 
+            });
+            
+            // Wires flow (moving electrons) starts fast in opposite direction
+            gsap.to(dischargeWiresPaths, {
+                strokeDashoffset: 120,
+                duration: 2.5,
+                ease: "power2.out"
+            });
+
+            // Glow L2 & filament heating
+            gsap.to(lamp2Glass, { fill: "url(#glassLitBlue)", duration: 0.2 });
+            gsap.to(lamp2Filament, { stroke: "#ffffff", duration: 0.2 });
+            gsap.to(lamp2Glow, { opacity: 1, scale: 1.5, duration: 0.2, className: "absolute top-0 w-12 h-12 rounded-full bg-blue-400/80 blur-xl z-0 shadow-[0_0_35px_#3b82f6]" });
+            
+            // Lamp L2 decay
+            gsap.to(lamp2Glass, { fill: "url(#glassGrad)", duration: 2.3, delay: 0.2, ease: "power2.out" });
+            gsap.to(lamp2Filament, { stroke: "#94a3b8", duration: 2.3, delay: 0.2, ease: "power2.out" });
+            gsap.to(lamp2Glow, { opacity: 0, scale: 1.0, duration: 2.3, delay: 0.2, ease: "power2.out" });
+
+            // Galvanometer needle swings left (-G) instantly, then slowly returns to 0
+            gsap.killTweensOf(needle);
+            gsap.set(needle, { rotation: 0 });
+            gsap.to(needle, { rotation: -40, duration: 0.25, ease: "power1.out" });
+            gsap.to(needle, { rotation: 0, duration: 2.25, delay: 0.25, ease: "power2.out" });
+            
+            // Empty the plates
+            gsap.to([posCharges, negCharges], { opacity: 0, duration: 2.0, ease: "power1.out" });
+            
+            banner.innerText = "جاري التفريغ... ينساب تيار تفريغ لحظي بالاتجاه المعاكس (توهج مصباح L2 وانحراف الكلفانومتر للجانب الآخر).";
+            banner.style.color = "var(--accent-blue)";
+
+            // Complete Discharging
+            setTimeout(() => {
+                gsap.set(dischargeWiresPaths, { 
+                    stroke: "#94a3b8", strokeWidth: 4, filter: "none", strokeDasharray: "none", opacity: 1 
+                });
+                banner.innerText = "اكتمل النشاط! تلاشت الشحنة بالكامل وعاد المؤشر للصفر.";
+                banner.style.color = "#94a3b8";
+                
+                conclusion.classList.remove('hidden');
+                resetBtn.classList.remove('hidden');
+                isAnimating = false;
+                
+                // MathJax re-render
+                if (window.MathJax) {
+                    MathJax.typesetPromise();
+                }
+            }, 2500);
+        }
+
+        function resetLab() {
+            currentStep = 0;
+            const switchArm = document.getElementById('switchArm');
+            gsap.to(switchArm, { rotation: -15, duration: 0.4, ease: "power1.inOut" });
+            
+            gsap.killTweensOf(needle);
+            gsap.set(needle, { rotation: 0 });
+            
+            gsap.killTweensOf([lamp1Glass, lamp2Glass, lamp1Filament, lamp2Filament, lamp1Glow, lamp2Glow]);
+            lamp1Glass.setAttribute('fill', 'url(#glassGrad)');
+            lamp2Glass.setAttribute('fill', 'url(#glassGrad)');
+            lamp1Filament.setAttribute('stroke', '#94a3b8');
+            lamp2Filament.setAttribute('stroke', '#94a3b8');
+            lamp1Glow.className = "absolute top-0 w-12 h-12 rounded-full bg-yellow-500/0 blur-xl transition-all duration-300 z-0";
+            lamp2Glow.className = "absolute top-0 w-12 h-12 rounded-full bg-blue-500/0 blur-xl transition-all duration-300 z-0";
+
+            gsap.set([posCharges, negCharges], { opacity: 0 });
+            
+            if (window.drawnWires) {
+                window.drawnWires.forEach(w => {
+                    if(w.shadow) w.shadow.remove();
+                    w.path.remove();
+                });
+                window.drawnWires = [];
+                window.userConnections.clear();
+            }
+            
+            // Remove connected classes from terminals
+            document.querySelectorAll('.terminal-node').forEach(t => t.classList.remove('connected'));
+
+            conclusion.classList.add('hidden');
+            
+            if (window.isCircuitComplete) {
+                banner.innerText = "اكتمل الربط بنجاح! الآن: انقر على المفتاح (K) للأسفل في الموقع (1) لبدء عملية الشحن.";
+                banner.style.color = "var(--success-green)";
+            } else if (window.placedCount === window.totalComponents) {
+                banner.innerText = "الخطوة 2: تم وضع القطع. الآن قم برسم الأسلاك بين النقاط (الدوائر المضيئة) لإكمال الدائرة.";
+                banner.style.color = "var(--cyber-orange)";
+            } else {
+                banner.innerText = "الخطوة 1: قم بسحب القطع السبعة من صندوق العناصر بالأسفل ووضعها في أماكنها المحددة (المناطق المضيئة) لتجميع الدائرة.";
+                banner.style.color = "var(--accent-orange)";
+            }
+        }
+
+        // Sparks generation for premium realism
+        function createSpark(x, y) {
+            const workspace = document.getElementById('workspace');
+            for (let i = 0; i < 6; i++) {
+                const spark = document.createElement('div');
+                spark.style.position = 'absolute';
+                spark.style.left = x + 'px';
+                spark.style.top = y + 'px';
+                spark.style.width = '3px';
+                spark.style.height = '3px';
+                spark.style.borderRadius = '50%';
+                spark.style.backgroundColor = '#ffd700';
+                spark.style.boxShadow = '0 0 4px #ff9f03, 0 0 8px #ffffff';
+                spark.style.zIndex = '50';
+                workspace.appendChild(spark);
+
+                const angle = Math.random() * Math.PI * 2;
+                const distance = Math.random() * 20 + 10;
+                const destX = x + Math.cos(angle) * distance;
+                const destY = y + Math.sin(angle) * distance;
+
+                gsap.to(spark, {
+                    x: destX - x,
+                    y: destY - y,
+                    opacity: 0,
+                    scale: 0.1,
+                    duration: Math.random() * 0.4 + 0.2,
+                    ease: "power1.out",
+                    onComplete: () => spark.remove()
+                });
+            }
+        }
+
+
+
+        // Check if inside iframe
+        if (window.self !== window.top) {
+            const header = document.querySelector('header');
+            if (header) header.style.display = 'none';
+            document.body.classList.add('pt-28');
+        }
+    </script>
+</body>
+</html>

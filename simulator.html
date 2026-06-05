@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاكاة العازل الكهربائي في المتسعة | ELITE Simulator</title>
+    <!-- Google Fonts: Tajawal for Arabic, Outfit for English -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- GSAP for Smooth Animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cyber: {
+                            off: '#07090e',
+                            on: '#0f131a',
+                            panel: 'rgba(11, 16, 26, 0.82)',
+                            border: 'rgba(0, 210, 255, 0.25)',
+                            borderGlow: 'rgba(0, 210, 255, 0.5)',
+                            gold: '#d4af37',
+                            goldGlow: 'rgba(212, 175, 55, 0.35)',
+                            goldText: '#e6c060',
+                            cyan: '#00d2ff',
+                            cyanGlow: 'rgba(0, 210, 255, 0.2)'
+                        }
+                    },
+                    fontFamily: {
+                        ar: ['Tajawal', 'sans-serif'],
+                        en: ['Outfit', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="style.css">
+    <script>
+    window.onerror = function(message, source, lineno, colno, error) {
+        var div = document.createElement('div');
+        div.style.position = 'fixed';
+        div.style.top = '10px';
+        div.style.left = '10px';
+        div.style.right = '10px';
+        div.style.padding = '20px';
+        div.style.background = '#d32f2f';
+        div.style.color = 'white';
+        div.style.borderRadius = '10px';
+        div.style.border = '2px solid #ff8a80';
+        div.style.zIndex = '999999';
+        div.style.fontSize = '16px';
+        div.style.fontFamily = 'monospace';
+        div.style.whiteSpace = 'pre-wrap';
+        div.style.direction = 'ltr';
+        div.style.textAlign = 'left';
+        div.innerHTML = '<strong>JavaScript Error:</strong><br>' + message + '<br><br><strong>Source:</strong> ' + source + '<br><strong>Line:</strong> ' + lineno + ' <strong>Column:</strong> ' + colno;
+        document.body.appendChild(div);
+        return false;
+    };
+    </script>
+    <style>
+        /* Interactive 3D tilt */
+        .elite-logo-container {
+            perspective: 1000px;
+        }
+        .elite-logo-card {
+            transform-style: preserve-3d;
+        }
+        .elite-logo-container:hover .elite-logo-card {
+            transform: rotateY(-18deg) rotateX(10deg) scale(1.05);
+        }
+
+        /* Space Warp Entrance Overlay */
+        #warp-overlay {
+            position: fixed;
+            inset: 0;
+            background: #030508;
+            z-index: 99999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+        }
+
+        .warp-portal {
+            position: absolute;
+            width: 260px;
+            height: 260px;
+            border-radius: 50%;
+            border: 2px dashed rgba(0, 240, 255, 0.35);
+            box-shadow: 
+                0 0 50px rgba(0, 240, 255, 0.2), 
+                inset 0 0 50px rgba(0, 240, 255, 0.2);
+            animation: warp-portal-glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes warp-portal-glow {
+            0% {
+                transform: scale(0.88) rotate(0deg);
+                opacity: 0.4;
+            }
+            100% {
+                transform: scale(1.15) rotate(180deg);
+                opacity: 0.95;
+                border-color: rgba(139, 92, 246, 0.5);
+                box-shadow: 
+                    0 0 60px rgba(139, 92, 246, 0.3), 
+                    inset 0 0 60px rgba(139, 92, 246, 0.3);
+            }
+        }
+
+        /* Space Navigation Dock CSS */
+        #space-navigation-dock {
+            position: fixed;
+            left: 24px;
+            top: 50%;
+            transform: translate(0, -50%);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(8, 12, 22, 0.65);
+            border: 1px solid rgba(0, 240, 255, 0.15);
+            border-radius: 24px;
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            box-shadow: 
+                0 20px 50px rgba(0, 0, 0, 0.65), 
+                0 0 30px rgba(0, 240, 255, 0.03),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+            transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s;
+            pointer-events: auto;
+        }
+
+        #space-navigation-dock:hover {
+            border-color: rgba(0, 240, 255, 0.35);
+        }
+
+        #space-navigation-dock.collapsed {
+            transform: translate(-76%, -50%);
+        }
+
+        #space-navigation-dock.collapsed #dock-toggle-icon {
+            transform: rotate(180deg);
+        }
+
+        .dock-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: rgba(148, 163, 184, 0.7);
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            position: relative;
+        }
+
+        .dock-btn:hover {
+            background: rgba(255, 255, 255, 0.03);
+            border-color: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+            transform: scale(1.05);
+        }
+
+        .dock-btn.active {
+            background: rgba(0, 240, 255, 0.12);
+            border-color: rgba(0, 240, 255, 0.4);
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
+        }
+
+        .dock-label {
+            left: 64px;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-[#07090e] font-ar text-slate-100 overflow-hidden w-screen h-screen">
+    <!-- Cosmic Warp Entrance Portal Overlay -->
+    <div id="warp-overlay">
+        <div class="warp-portal"></div>
+        <div class="text-cyan-400 font-bold text-sm md:text-base tracking-[0.25em] font-en uppercase animate-pulse select-none z-10 text-center px-4">
+            Warping to Lab... <br><span class="text-xs text-indigo-400 font-ar mt-1 block">جاري الدخول إلى المختبر...</span>
+        </div>
+    </div>
+
+    <!-- Space Navigation Dock -->
+    <nav id="space-navigation-dock">
+        <!-- Toggle Button -->
+        <button id="dock-toggle-btn" class="w-10 h-10 rounded-full flex items-center justify-center border border-cyan-400/20 bg-cyan-950/40 text-cyan-400 hover:bg-cyan-900/60 hover:border-cyan-400/50 transition-all duration-300">
+            <i id="dock-toggle-icon" class="fa-solid fa-chevron-left text-xs transition-transform duration-300"></i>
+        </button>
+        <div class="h-[1px] bg-cyan-500/10 my-1"></div>
+        
+        <!-- Dielectric Mode Button -->
+        <button id="mode-dielectric" class="dock-btn w-12 h-12 rounded-xl flex items-center justify-center group active" title="العازل الكهربائي">
+            <i class="fa-solid fa-layer-group text-lg"></i>
+            <span class="dock-label absolute opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto bg-[#0b101a] border border-cyan-400/30 text-cyan-400 text-xs px-3 py-1.5 rounded-lg whitespace-nowrap font-medium" data-key="nav_dielectric">العازل الكهربائي</span>
+        </button>
+        
+        <!-- Series Mode Button -->
+        <button id="mode-series" class="dock-btn w-12 h-12 rounded-xl flex items-center justify-center group" title="ربط التوالي">
+            <i class="fa-solid fa-square-minus text-lg"></i>
+            <span class="dock-label absolute opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto bg-[#0b101a] border border-cyan-400/30 text-cyan-400 text-xs px-3 py-1.5 rounded-lg whitespace-nowrap font-medium" data-key="nav_series">ربط التوالي</span>
+        </button>
+        
+        <!-- Parallel Mode Button -->
+        <button id="mode-parallel" class="dock-btn w-12 h-12 rounded-xl flex items-center justify-center group" title="ربط التوازي">
+            <i class="fa-solid fa-equals text-lg"></i>
+            <span class="dock-label absolute opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto bg-[#0b101a] border border-cyan-400/30 text-cyan-400 text-xs px-3 py-1.5 rounded-lg whitespace-nowrap font-medium" data-key="nav_parallel">ربط التوازي</span>
+        </button>
+        
+        <!-- Faraday Mode Button -->
+        <button id="mode-faraday" class="dock-btn w-12 h-12 rounded-xl flex items-center justify-center group" title="نشاط فراداي">
+            <i class="fa-solid fa-bolt text-lg"></i>
+            <span class="dock-label absolute opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto bg-[#0b101a] border border-cyan-400/30 text-cyan-400 text-xs px-3 py-1.5 rounded-lg whitespace-nowrap font-medium" data-key="nav_faraday">نشاط فراداي</span>
+        </button>
+        
+        <!-- Polar Mode Button -->
+        <button id="mode-polar" class="dock-btn w-12 h-12 rounded-xl flex items-center justify-center group" title="العوازل القطبية">
+            <i class="fa-solid fa-circle-nodes text-lg"></i>
+            <span class="dock-label absolute opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto bg-[#0b101a] border border-cyan-400/30 text-cyan-400 text-xs px-3 py-1.5 rounded-lg whitespace-nowrap font-medium" data-key="nav_polar">العوازل القطبية</span>
+        </button>
+
+        <!-- Non-polar Mode Button -->
+        <button id="mode-nonpolar" class="dock-btn w-12 h-12 rounded-xl flex items-center justify-center group" title="العوازل غير القطبية">
+            <i class="fa-solid fa-atom text-lg"></i>
+            <span class="dock-label absolute opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto bg-[#0b101a] border border-cyan-400/30 text-cyan-400 text-xs px-3 py-1.5 rounded-lg whitespace-nowrap font-medium" data-key="nav_nonpolar">العوازل غير القطبية</span>
+        </button>
+
+        <!-- Charge Discharge Mode Button -->
+        <button id="mode-charge-discharge" class="dock-btn w-12 h-12 rounded-xl flex items-center justify-center group" title="شحن وتفريغ المتسعة">
+            <i class="fa-solid fa-bolt-lightning text-lg"></i>
+            <span class="dock-label absolute opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto bg-[#0b101a] border border-cyan-400/30 text-cyan-400 text-xs px-3 py-1.5 rounded-lg whitespace-nowrap font-medium" data-key="nav_charge_discharge">شحن وتفريغ المتسعة</span>
+        </button>
+    </nav>
+
+    <div class="fullscreen-app w-full h-full flex flex-col items-stretch justify-stretch">
+        <!-- Canvas Container -->
+        <div class="canvas-container relative w-full h-full bg-[#07090e] overflow-hidden flex items-center justify-center">
+            <canvas id="simCanvas" class="block w-full h-full touch-none select-none"></canvas>
+            <iframe id="simIframe" style="display: none; border: none; width: 100%; height: 100%; position: absolute; top: 0; left: 0; z-index: 5;"></iframe>
+
+            <!-- Premium Floating Top HUD Bar -->
+            <div id="top-hud-bar" class="absolute top-4 left-4 right-4 flex flex-wrap gap-4 items-center justify-between z-20 pointer-events-none">
+                <!-- 1. Interactive ELITE logo (brand badge) -->
+                <div class="elite-logo-container group select-none pointer-events-auto cursor-pointer flex items-center gap-3 bg-black/60 border border-white/5 px-4 py-2 rounded-2xl backdrop-blur-md shadow-lg shadow-black/40 hover:border-cyan-400/30 transition-all duration-300">
+                    <div class="relative w-8 h-8 elite-logo-card transition-all duration-500 ease-out" style="transform-style: preserve-3d;">
+                        <div class="absolute inset-0 bg-cyan-500/10 rounded-xl blur-lg"></div>
+                        <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_0_6px_rgba(0,210,255,0.4)]">
+                            <polygon points="50,5 90,25 90,65 50,95 10,65 10,25" fill="none" stroke="#00d2ff" stroke-width="5" stroke-linejoin="round" />
+                            <polygon points="50,15 80,30 80,60 50,82 20,60 20,30" fill="rgba(11, 17, 28, 0.9)" stroke="#ffe082" stroke-width="3" stroke-linejoin="round" />
+                            <path d="M40,36 H60 M40,49 H55 M40,62 H60 M40,36 V62" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </div>
+                    <div class="flex flex-col text-right font-bold">
+                        <span class="text-sm tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-white to-cyan-400 font-extrabold uppercase" style="font-family: 'Outfit', sans-serif;">ELITE</span>
+                        <span class="text-[8px] text-cyan-400/80 tracking-widest">الفريق البرمجي</span>
+                    </div>
+                </div>
+
+                <!-- 3. Actions HUD (Back, Reset, and Lang) -->
+                <div class="flex items-center gap-2 pointer-events-auto">
+                    <!-- Global Reset Button -->
+                    <button id="global-reset-btn" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-300 bg-black/60 border border-white/5 hover:border-red-400/40 text-red-400 hover:text-red-300 backdrop-blur-md shadow-lg shadow-black/40" title="إعادة تشغيل التجربة">
+                        <i class="fa-solid fa-arrows-rotate"></i> <span id="reset-text">إعادة تعيين</span>
+                    </button>
+
+                    <!-- Language Toggle -->
+                    <button id="lang-btn" class="lang-hud-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-300 bg-black/60 border border-white/5 hover:border-cyan-400/40 text-slate-300 hover:text-white backdrop-blur-md shadow-lg shadow-black/40">
+                        <i class="fa-solid fa-globe text-cyan-400"></i> <span id="lang-text">English</span>
+                    </button>
+
+                    <!-- Back to Menu Button -->
+                    <a href="index.html?showMenu=true" class="back-hud-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-300 bg-black/60 border border-white/5 hover:border-cyan-400/40 text-slate-300 hover:text-white backdrop-blur-md shadow-lg shadow-black/40" id="back-btn" data-key="back_btn">
+                        <i class="fa-solid fa-chevron-right text-cyan-400"></i> <span id="back-text">القائمة الرئيسية</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Floating sleek glassmorphic HUD panel for Formula at top-center -->
+            <div class="hud-formula-bar absolute top-4 left-1/2 -translate-x-1/2 bg-black/65 border border-cyan-400/20 px-4 py-2 rounded-xl backdrop-blur-md shadow-lg shadow-black/40 z-20 transition-all duration-300 hover:border-cyan-400/40 pointer-events-auto">
+                <div class="formula-container flex items-center gap-2.5 text-[10px] md:text-xs font-semibold">
+                    <span class="formula-label text-slate-300 font-medium" data-key="formula_label">المجال الكهربائي المحصل:</span>
+                    <span class="formula-val text-cyan-400 font-bold tracking-wide" id="formula-text">E<sub>k</sub> = E - E<sub>d</sub> = E / k</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        // Space Warp Entrance Animations
+        window.addEventListener('DOMContentLoaded', () => {
+            const warpOverlay = document.getElementById('warp-overlay');
+            const simCanvas = document.getElementById('simCanvas');
+            const dock = document.getElementById('space-navigation-dock');
+            
+            // Initially hide the canvas under a blur/scale effect to feel like we are exiting warp
+            if (simCanvas) {
+                gsap.set(simCanvas, { opacity: 0, scale: 0.88, filter: "blur(10px)" });
+            }
+
+            const tl = gsap.timeline({ 
+                defaults: { ease: "power3.out" },
+                onComplete: () => {
+                    if (warpOverlay) warpOverlay.remove();
+                }
+            });
+
+            // 1. Drop header
+            tl.fromTo("#top-hud-bar", { y: -50, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1 }, 0.15);
+
+            // 2. Dismiss warp portal overlay
+            tl.to(warpOverlay, {
+                opacity: 0,
+                scale: 1.6,
+                filter: "blur(18px)",
+                duration: 1.1,
+                ease: "power2.inOut"
+            }, 0.2);
+
+            // 3. Zoom-in and focus the simulator canvas
+            if (simCanvas) {
+                tl.to(simCanvas, {
+                    opacity: 1,
+                    scale: 1,
+                    filter: "blur(0px)",
+                    duration: 1.3,
+                    ease: "power3.out"
+                }, 0.35);
+            }
+
+            // 3.5. Slide in floating Space Navigation Dock from left
+            if (dock) {
+                gsap.set(dock, { opacity: 0, x: -100 });
+                tl.to(dock, {
+                    opacity: 1,
+                    x: 0,
+                    duration: 0.9,
+                    ease: "power3.out"
+                }, 0.45);
+            }
+
+            // 4. Slide down top formula HUD
+            tl.fromTo(".hud-formula-bar", { y: -40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8 }, "-=0.6");
+
+            // 5. Collapsible Space Navigation Dock Toggle
+            const dockToggle = document.getElementById('dock-toggle-btn');
+            if (dock && dockToggle) {
+                dockToggle.addEventListener('click', () => {
+                    dock.classList.toggle('collapsed');
+                });
+            }
+
+            // 6. Back to Menu reverse warp transition
+            const backBtn = document.getElementById('back-btn');
+            if (backBtn) {
+                backBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const targetUrl = backBtn.getAttribute('href');
+                    
+                    const overlay = document.createElement('div');
+                    overlay.id = 'warp-overlay';
+                    overlay.innerHTML = `
+                        <div class="warp-portal"></div>
+                        <div class="text-cyan-400 font-bold text-sm md:text-base tracking-[0.2em] font-en uppercase animate-pulse select-none z-10 text-center px-4">
+                            Warping to Menu... <br><span class="text-xs text-indigo-400 font-ar mt-1 block">جاري العودة لقائمة الفصول...</span>
+                        </div>
+                    `;
+                    document.body.appendChild(overlay);
+                    
+                    const tl = gsap.timeline({
+                        onComplete: () => {
+                            window.location.href = targetUrl;
+                        }
+                    });
+                    
+                    gsap.set(overlay, { opacity: 0, scale: 1.5, filter: "blur(15px)" });
+                    
+                    if (simCanvas) {
+                        tl.to(simCanvas, {
+                            opacity: 0,
+                            scale: 0.82,
+                            filter: "blur(12px)",
+                            duration: 0.85,
+                            ease: "power2.in"
+                        }, 0);
+                    }
+                    
+                    tl.to(["#top-hud-bar", ".hud-formula-bar", "#space-navigation-dock"], {
+                        opacity: 0,
+                        y: -30,
+                        duration: 0.75,
+                        ease: "power2.in"
+                    }, 0);
+                    
+                    tl.to(overlay, {
+                        opacity: 1,
+                        scale: 1,
+                        filter: "blur(0px)",
+                        duration: 0.85,
+                        ease: "power2.inOut"
+                    }, 0.05);
+                });
+            }
+
+            // 7. Global Reset Button click listener
+            const globalResetBtn = document.getElementById('global-reset-btn');
+            if (globalResetBtn) {
+                globalResetBtn.addEventListener('click', () => {
+                    const simIframe = document.getElementById('simIframe');
+                    if (simIframe && simIframe.style.display !== 'none') {
+                        simIframe.contentWindow.location.reload();
+                    } else {
+                        if (window.resetCanvasSimulation) {
+                            window.resetCanvasSimulation();
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+    <script src="simulation.js"></script>
+</body>
+</html>
